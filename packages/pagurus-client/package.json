@@ -21,5 +21,9 @@
 		"url": "git+https://github.com/wighawag/pagurus.git",
 		"directory": "packages/pagurus-client"
 	},
-	"homepage": "https://github.com/wighawag/pagurus#readme"
+	"homepage": "https://github.com/wighawag/pagurus#readme",
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	}
 }
