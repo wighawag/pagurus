@@ -45,6 +45,6 @@ A `pagurus.json` in `web/` (or beside it):
 
 ## 4. Later
 
-- The LLM module (web-ai-exploration's LiteRT-LM endpoint as a pagurus module, Android first) for AI seats.
+- AI seats on the LLM module (`modules/llm_litertlm`, built): declare it in `pagurus.json`, and point the page's OpenAI-compatible provider at `moduleEndpoint('llm', 'openai')` with the token as API key; the page loads the model it wants through `endpoints.admin`.
 - A LAN world (spike 11 Q5): the node bound to the LAN needs its admin methods kept local and its own access policy; pagurus's loopback token does not cover it (ADR 0004).
 - Web-app updates without a store release (ADR 0008).

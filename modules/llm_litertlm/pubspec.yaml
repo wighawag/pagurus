@@ -1,0 +1,19 @@
+name: pagurus_llm_litertlm
+description: >-
+  pagurus module: an on-device LLM (LiteRT-LM through flutter_edge_ai) as an
+  OpenAI-compatible endpoint on loopback, with model download and loading
+  driven by the page.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  pagurus_module:
+    path: ../../packages/pagurus_module
+  flutter_edge_ai: ^2.7.0
+  flutter_edge_ai_litertlm: ^1.21.0

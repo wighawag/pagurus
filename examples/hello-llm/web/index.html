@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>pagurus: hello llm</title>
+		<style>
+			body { font: 15px/1.45 system-ui, sans-serif; margin: 0; padding: 16px; background: #14161a; color: #e6e6e6; }
+			h1 { font-size: 20px; margin: 0 0 4px; }
+			.dim { color: #8a8f98; }
+			select, textarea, button { font: inherit; border-radius: 6px; }
+			select, textarea { background: #1d2026; color: inherit; border: 1px solid #333; padding: 6px; }
+			textarea { width: 100%; box-sizing: border-box; min-height: 70px; }
+			button { padding: 8px 14px; border: 0; background: #3b6fd8; color: white; }
+			button:disabled { opacity: 0.5; }
+			.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+			pre { background: #1d2026; padding: 10px; border-radius: 6px; white-space: pre-wrap; font-size: 14px; }
+		</style>
+	</head>
+	<body>
+		<h1>hello llm</h1>
+		<div class="dim">A plain web page packaged by pagurus, talking to an on-device model through the llm-litertlm module.</div>
+		<div class="row">
+			<select id="model"></select>
+			<select id="backend"><option value="gpu">GPU</option><option value="cpu">CPU</option></select>
+			<button id="load">Download and load</button>
+		</div>
+		<div id="status" class="dim">…</div>
+		<div class="row"><textarea id="prompt">In one sentence, why do hermit crabs change shells?</textarea></div>
+		<div class="row"><button id="ask" disabled>Ask</button><span id="speed" class="dim"></span></div>
+		<pre id="reply"></pre>
+		<script type="module" src="./main.js"></script>
+	</body>
+</html>

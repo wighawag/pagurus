@@ -1,0 +1,21 @@
+{
+	"$schema": "../../schema/pagurus.schema.json",
+	"id": "dev.pagurus.hello_llm",
+	"name": "pagurus hello llm",
+	"version": "0.1.0+1",
+	"web": {
+		"dir": "web",
+		"startPath": "/?autorun=1"
+	},
+	"platforms": ["linux", "android"],
+	"modules": {
+		"llm": {
+			"package": "pagurus_llm_litertlm",
+			"path": "../../modules/llm_litertlm",
+			"config": {
+				"models": ["qwen3-0.6b", "lfm2.5-230m", "gemma-4-e2b-it", "gemma-4-e4b-it"],
+				"autoload": { "model": "qwen3-0.6b", "backend": "cpu", "maxTokens": 2048 }
+			}
+		}
+	}
+}

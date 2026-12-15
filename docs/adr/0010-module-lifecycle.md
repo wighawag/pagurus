@@ -7,7 +7,7 @@ Status: accepted (2026-12-15, decided by the agent under the human's "go", open 
 - The runtime binds the page's origin, then starts every module in parallel, then loads the page: the page never sees a module still starting. A module that throws is `failed` in the manifest (with its error) and the others still run.
 - Each module instance gets its own data and cache directories (`<app support>/modules/<id>`, `<app cache>/modules/<id>`).
 - `pause()` and `resume()` follow the app's lifecycle (mobile background); the default keeps running. `stop()` runs when the window closes (desktop, through Flutter's exit request) or the engine detaches.
-- Not in v1: modules started on demand (the LLM's model is large: it should load when the page asks), a page-facing start/stop endpoint, and restarting a module that dies.
+- Not in v1: modules started on demand, a page-facing start/stop endpoint, and restarting a module that dies. A heavy module starts instantly and loads its weight when the page asks (the LLM module does: ADR 0011).
 
 ## Consequences
 

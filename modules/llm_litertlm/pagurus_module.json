@@ -1,0 +1,21 @@
+{
+  "id": "llm-litertlm",
+  "description": "An on-device LLM (LiteRT-LM) as an OpenAI-compatible endpoint; the page lists, downloads and loads models through it.",
+  "platforms": ["android", "linux"],
+  "endpoints": ["openai", "admin"],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+      "models": { "description": "Catalog ids the page may load (default: every LiteRT-LM language model of flutter_edge_ai_litertlm).", "type": "array", "items": { "type": "string" } },
+      "autoload": {
+        "description": "A model to load at start, in the background.",
+        "type": "object",
+        "required": ["model"],
+        "properties": { "model": { "type": "string" }, "backend": { "enum": ["gpu", "cpu"] }, "maxTokens": { "type": "integer" } }
+      },
+      "maxTokens": { "description": "Default context size.", "type": "integer", "default": 8192 }
+    }
+  }
+}

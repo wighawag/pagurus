@@ -1,6 +1,6 @@
 # pagurus
 
-Package any built web app as a desktop and mobile app: a Flutter shell shows the page in a WebView, served from a fixed loopback origin, and optional native modules (an EVM chain node first, a local LLM next) run in the app's process and serve the page over loopback WebSocket or HTTP.
+Package any built web app as a desktop and mobile app: a Flutter shell shows the page in a WebView, served from a fixed loopback origin, and optional native modules (an EVM chain node and an on-device LLM so far) run in the app's process and serve the page over loopback WebSocket or HTTP.
 
 Like the hermit crab it is named after, the web app stays soft and moves into a native shell, and can move to a bigger one later.
 
@@ -48,7 +48,7 @@ if (shell()) {
 }
 ```
 
-`examples/hello-chain/` is a complete example (a plain page that deploys a contract on the native chain and measures it).
+`examples/hello-chain/` (a plain page that deploys a contract on the native chain and measures it) and `examples/hello-llm/` (a plain page that downloads and loads a model and asks it a question) are complete examples.
 
 ## How it works
 
@@ -67,7 +67,9 @@ if (shell()) {
 | `packages/pagurus_module` | the module contract and `LoopbackGuard` for Dart modules |
 | `packages/pagurus-client` | the page's JS client (npm package, no dependencies) |
 | `modules/evm_chain` | the native EVM chain module (Rust node from conquest spike 11) |
+| `modules/llm_litertlm` | the on-device LLM module (LiteRT-LM, OpenAI-compatible endpoint, page-driven model loading) |
 | `examples/hello-chain` | a sample web app using the chain |
+| `examples/hello-llm` | a sample web app loading a model and asking it a question |
 | `schema/pagurus.schema.json` | the config schema |
 | `docs/adr/` | the decisions |
 | `docs/conquest.md` | what conquest needs to adopt pagurus |
@@ -85,7 +87,9 @@ The sample in the app, sequential `eth_chainId` over the chain module, and a tra
 | Linux (WebKitGTK 2.54 under Xvfb, Ryzen 9 9955HX) | 0.04 ms | 0.32 ms | 0.4 ms | 5 to 21 ms |
 | Pixel 8a (Android System WebView) | 0.48 to 0.73 ms | 2.5 to 2.6 ms | 1.3 to 2.4 ms | 27 to 59 ms |
 
-Sizes: APK 18.8 MB (Flutter engine 11.3 MB, the node 3.9 MB, Dart 2.6 MB), Linux bundle 26 MB (11 MB as a tarball), plus the system's WebKitGTK on Linux. Android cold start (`am start -W`) 915 ms on the first launch after install, 333 ms after.
+The LLM module, Qwen3 0.6B on the CPU in the Linux app: decode 50 tokens/s, a short reply in 0.7 s (`modules/llm_litertlm/README.md`).
+
+Sizes: APK 18.8 MB (Flutter engine 11.3 MB, the node 3.9 MB, Dart 2.6 MB), Linux bundle 26 MB (11 MB as a tarball), plus the system's WebKitGTK on Linux. Android cold start (`am start -W`) 915 ms on the first launch after install, 333 ms after. With the LLM module the APK is 39.8 MB (the LiteRT-LM libraries).
 
 ## License
 
