@@ -1,0 +1,19 @@
+name: pagurus_evm_chain
+description: >-
+  pagurus module: a native EVM chain (revm, incremental SQLite storage) the
+  page reaches as JSON-RPC over a loopback WebSocket or HTTP.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  pagurus_module:
+    path: ../../packages/pagurus_module
+  ffi: ^2.1.0
+  hooks: any
+  code_assets: any
+
+dev_dependencies:
+  test: ^1.25.0

@@ -1,0 +1,15 @@
+name: pagurus_cli
+description: The pagurus command line tool.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  archive: ^4.0.0
+  crypto: ^3.0.0
+  path: ^1.9.0
+
+executables:
+  pagurus: pagurus

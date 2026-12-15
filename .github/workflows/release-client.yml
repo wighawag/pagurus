@@ -1,0 +1,35 @@
+name: release pagurus-client
+
+# Publishes packages/pagurus-client to npm when a tag `pagurus-client@<version>`
+# is pushed (the version must match packages/pagurus-client/package.json).
+#
+# Auth is npm Trusted Publishing (OIDC): no NPM_TOKEN secret. The package's
+# settings on npmjs.com must name this repo (wighawag/pagurus) and this workflow
+# file (release-client.yml) as its trusted publisher; the trust is bound to the
+# repo name, so a rename must be mirrored there. Publishes carry provenance.
+on:
+  push:
+    tags: ['pagurus-client@*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Check the tag matches the version
+        working-directory: packages/pagurus-client
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          test "${GITHUB_REF_NAME}" = "pagurus-client@${version}" || {
+            echo "tag ${GITHUB_REF_NAME} does not match package.json version ${version}"; exit 1; }
+      - name: Publish
+        working-directory: packages/pagurus-client
+        run: npm publish --provenance --access public

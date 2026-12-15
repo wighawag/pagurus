@@ -1,0 +1,25 @@
+{
+	"name": "pagurus-client",
+	"version": "0.1.0",
+	"description": "For a web app packaged by pagurus: detect the shell and reach its native modules.",
+	"license": "MIT",
+	"type": "module",
+	"main": "./index.js",
+	"types": "./index.d.ts",
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		}
+	},
+	"files": [
+		"index.js",
+		"index.d.ts"
+	],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/wighawag/pagurus.git",
+		"directory": "packages/pagurus-client"
+	},
+	"homepage": "https://github.com/wighawag/pagurus#readme"
+}

@@ -1,0 +1,32 @@
+[package]
+name = "pagurus_evm_node"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "pagurus evm-chain module: a minimal EVM node on revm with incremental SQLite storage, JSON-RPC over HTTP and WebSocket on loopback (from conquest spike 11)."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "pagurus-evm-node"
+path = "src/main.rs"
+
+[dependencies]
+alloy-consensus = { version = "2.8.0", default-features = false, features = ["std", "k256"] }
+alloy-eips = { version = "2.8.0", default-features = false, features = ["std"] }
+alloy-rlp = "0.3.17"
+base64 = "0.23.1"
+revm = { version = "=42.0.1", default-features = false, features = ["std", "optional_balance_check", "optional_no_base_fee", "optional_eip3607", "optional_block_gas_limit"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha1_smol = "1.0.1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+strip = true

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>pagurus: hello chain</title>
+		<style>
+			body { font: 15px/1.45 system-ui, sans-serif; margin: 0; padding: 16px; background: #14161a; color: #e6e6e6; }
+			h1 { font-size: 20px; margin: 0 0 4px; }
+			.dim { color: #8a8f98; }
+			pre { background: #1d2026; padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 13px; }
+			button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 0; background: #3b6fd8; color: white; }
+			table { border-collapse: collapse; margin: 8px 0; }
+			td { padding: 2px 12px 2px 0; }
+			td:first-child { color: #8a8f98; }
+		</style>
+	</head>
+	<body>
+		<h1>hello chain</h1>
+		<div class="dim">A plain web page packaged by pagurus, talking to the native EVM module.</div>
+		<table id="facts"></table>
+		<button id="again" hidden>Run again</button>
+		<pre id="log"></pre>
+		<script type="module" src="./main.js"></script>
+	</body>
+</html>

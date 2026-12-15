@@ -1,0 +1,83 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://github.com/wighawag/pagurus/schema/pagurus.schema.json",
+	"title": "pagurus.json",
+	"description": "A web app packaged by pagurus: identity, web build, platforms and native modules (docs/adr/0005).",
+	"type": "object",
+	"required": ["id", "name", "web"],
+	"properties": {
+		"$schema": { "type": "string" },
+		"id": {
+			"description": "Reverse-domain id of lower-case words; also the Android application id. The last word is the Flutter project name.",
+			"type": "string",
+			"pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+		},
+		"name": { "description": "Display name (launcher label, window title).", "type": "string" },
+		"version": { "description": "pubspec form: 1.2.3+4 (the build number is the Android versionCode).", "type": "string", "default": "0.1.0+1" },
+		"port": {
+			"description": "Fixed loopback port of the page's origin (its storage is keyed by it). Default: derived from the id.",
+			"type": "integer",
+			"minimum": 1024,
+			"maximum": 65535
+		},
+		"web": {
+			"type": "object",
+			"required": ["dir"],
+			"properties": {
+				"dir": { "description": "The built web app (with index.html), relative to this file.", "type": "string" },
+				"build": { "description": "A shell command run here before packaging, e.g. \"pnpm build\".", "type": "string" },
+				"fallback": { "description": "The file answered for an unknown path without a file extension (SPA fallback): index.html, or 404.html for SvelteKit's adapter-static; null for none.", "type": ["string", "null"], "default": "index.html" },
+				"startPath": { "description": "The path the WebView opens.", "type": "string", "default": "/" }
+			},
+			"additionalProperties": false
+		},
+		"platforms": {
+			"type": "array",
+			"items": { "enum": ["linux", "android"] },
+			"default": ["linux", "android"]
+		},
+		"modules": {
+			"description": "Native modules, by instance id (the name the page finds them under in the manifest).",
+			"type": "object",
+			"propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+			"additionalProperties": {
+				"type": "object",
+				"required": ["package"],
+				"properties": {
+					"package": { "description": "The module's Dart package name.", "type": "string" },
+					"path": { "description": "A local package, relative to this file.", "type": "string" },
+					"git": {
+						"type": "object",
+						"required": ["url"],
+						"properties": { "url": { "type": "string" }, "ref": { "type": "string" }, "path": { "type": "string" } },
+						"additionalProperties": false
+					},
+					"version": { "description": "A pub.dev version constraint.", "type": "string" },
+					"config": { "description": "Passed verbatim to the module (see its pagurus_module.json).", "type": "object" }
+				},
+				"oneOf": [{ "required": ["path"] }, { "required": ["git"] }, { "required": ["version"] }]
+			}
+		},
+		"android": {
+			"type": "object",
+			"properties": {
+				"minSdk": { "type": "integer", "default": 26 },
+				"abis": { "type": "array", "items": { "enum": ["arm64-v8a", "armeabi-v7a", "x86_64"] }, "default": ["arm64-v8a"] },
+				"signing": {
+					"description": "Release signing by reference: pagurus never reads the passwords (docs/adr/0007).",
+					"type": "object",
+					"required": ["storeFile", "keyAlias"],
+					"properties": {
+						"storeFile": { "type": "string" },
+						"keyAlias": { "type": "string" },
+						"propertiesFile": { "description": "Java properties with storePassword and keyPassword, read by Gradle. Without it: PAGURUS_ANDROID_STORE_PASSWORD and PAGURUS_ANDROID_KEY_PASSWORD.", "type": "string" }
+					},
+					"additionalProperties": false
+				}
+			},
+			"additionalProperties": false
+		},
+		"webviewDebug": { "description": "Allow attaching DevTools to the WebView (Android: chrome://inspect).", "type": "boolean", "default": true }
+	},
+	"additionalProperties": false
+}

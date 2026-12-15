@@ -1,0 +1,8 @@
+.dart_tool/
+build/
+target/
+pubspec.lock
+.pagurus/
+dist/
+*.iml
+.idea/

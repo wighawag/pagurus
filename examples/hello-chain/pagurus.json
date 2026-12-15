@@ -1,0 +1,24 @@
+{
+	"$schema": "../../schema/pagurus.schema.json",
+	"id": "dev.pagurus.hello_chain",
+	"name": "pagurus hello chain",
+	"version": "0.1.0+1",
+	"web": {
+		"dir": "web"
+	},
+	"platforms": ["linux", "android"],
+	"modules": {
+		"chain": {
+			"package": "pagurus_evm_chain",
+			"path": "../../modules/evm_chain",
+			"config": {
+				"world": {
+					"name": "hello",
+					"chainId": 31337,
+					"trusted": true,
+					"alloc": { "0x00000000000000000000000000000000000000aa": "0x3635c9adc5dea00000" }
+				}
+			}
+		}
+	}
+}

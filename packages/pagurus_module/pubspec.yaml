@@ -1,0 +1,7 @@
+name: pagurus_module
+description: The contract between a pagurus shell and its modules.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.9.0

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Runs the pagurus CLI from this checkout (inside `nix-shell shell.nix` on
+# NixOS, or with Flutter on PATH elsewhere).
+set -euo pipefail
+home="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+cli="$home/packages/pagurus_cli"
+if [ ! -f "$cli/.dart_tool/package_config.json" ]; then
+	(cd "$cli" && dart pub get >/dev/null)
+fi
+export PAGURUS_HOME="$home"
+exec dart "$cli/bin/pagurus.dart" "$@"

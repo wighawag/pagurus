@@ -1,0 +1,27 @@
+{
+  "id": "evm-chain",
+  "description": "A native EVM chain (revm, incremental SQLite storage) as JSON-RPC over a loopback WebSocket or HTTP.",
+  "platforms": ["linux", "android", "macos", "windows"],
+  "endpoints": ["ws", "rpc"],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+      "world": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "chainId": { "type": ["integer", "string"] },
+          "alloc": { "type": "object", "additionalProperties": { "type": "string" } },
+          "pinTime": { "type": ["integer", "string", "null"] },
+          "blockGasLimit": { "type": ["integer", "string"] },
+          "history": { "type": ["integer", "string"] },
+          "keepBlocks": { "type": ["integer", "string", "null"] },
+          "sync": { "enum": ["normal", "full"] },
+          "trusted": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

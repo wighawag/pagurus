@@ -1,0 +1,21 @@
+name: pagurus_runtime
+description: >-
+  The pagurus shell at run time: serves the bundled web app on a fixed
+  loopback origin, starts the app's modules, publishes their endpoints to the
+  page and shows the page in a WebView.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.38.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  pagurus_module:
+    path: ../pagurus_module
+  webview_all: ^1.5.5
+  webview_all_android: ^1.5.5
+  archive: ^4.0.0
+  path_provider: ^2.1.0
