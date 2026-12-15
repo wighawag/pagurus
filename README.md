@@ -87,7 +87,7 @@ The sample in the app, sequential `eth_chainId` over the chain module, and a tra
 | Linux (WebKitGTK 2.54 under Xvfb, Ryzen 9 9955HX) | 0.04 ms | 0.32 ms | 0.4 ms | 5 to 21 ms |
 | Pixel 8a (Android System WebView) | 0.48 to 0.73 ms | 2.5 to 2.6 ms | 1.3 to 2.4 ms | 27 to 59 ms |
 
-The LLM module, Qwen3 0.6B on the CPU in the Linux app: decode 50 tokens/s, a short reply in 0.7 s (`modules/llm_litertlm/README.md`).
+The LLM module, Qwen3 0.6B on the CPU: decode 50 tokens/s in the Linux app, 20.6 on the Pixel 8a (a short reply in 0.7 s and 2.6 s); on the phone the model is ready 2.5 s after launch once downloaded (`modules/llm_litertlm/README.md`).
 
 Sizes: APK 18.8 MB (Flutter engine 11.3 MB, the node 3.9 MB, Dart 2.6 MB), Linux bundle 26 MB (11 MB as a tarball), plus the system's WebKitGTK on Linux. Android cold start (`am start -W`) 915 ms on the first launch after install, 333 ms after. With the LLM module the APK is 39.8 MB (the LiteRT-LM libraries).
 

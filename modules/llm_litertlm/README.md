@@ -32,5 +32,8 @@ Android (arm64) and Linux (x64), measured; flutter_edge_ai_litertlm also runs on
 | | decode | prefill | reply |
 | --- | ---: | ---: | ---: |
 | Linux (Ryzen 9 9955HX, Xvfb) | 50 tok/s | 71 tok/s | 0.7 s |
+| Pixel 8a (Tensor G3) | 20.6 tok/s | 20 tok/s | 2.6 to 2.8 s |
+
+On the Pixel 8a the first launch downloaded and loaded the model in 23 s (Wi-Fi); the next launch reused the installed file and was ready 2.5 s after the shell (loading only).
 
 web-ai-exploration measured Gemma 4 E2B on a Pixel 8a's GPU through the same engine: decode 11.3 tokens/s, prefill about 660 tokens/s (`docs/android-shell.md`).
