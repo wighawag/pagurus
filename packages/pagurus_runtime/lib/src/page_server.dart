@@ -9,7 +9,7 @@ import 'dart:io';
 ///   app on the device cannot read where the modules are or the token itself
 ///   (it never does: the token only reaches the page in its start URL).
 /// - `/__pagurus/client.js`: the JS client (the same file as the npm package
-///   `pagurus-client`), for pages without a bundler.
+///   `@pagurus/client`), for pages without a bundler.
 ///
 /// Everything else is a file of the web build; a path with no file extension
 /// that is not a file answers [fallback] (an SPA shell), if set.

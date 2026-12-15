@@ -27,7 +27,7 @@ A `pagurus.json` in `web/` (or beside it):
 
 ## 2. In the page
 
-1. **Detect the shell from the URL, never the user agent**: `shell()` from `pagurus-client` (an npm dependency, or `import('/__pagurus/client.js')`). It replaces spike 11's `?shell=` and web-ai-exploration's `inAppShell`.
+1. **Detect the shell from the URL, never the user agent**: `shell()` from `@pagurus/client` (an npm dependency, or `import('/__pagurus/client.js')`). It replaces spike 11's `?shell=` and web-ai-exploration's `inAppShell`.
 2. **No service worker in the shell.** `src/routes/+layout.ts` registers one (`onDocumentLoaded(serviceWorker.register)`); inside the shell it must not, and should unregister one an older build left. web-ai-exploration found why: a worker registered on the loopback origin keeps serving the OLD page after an app update until the user taps "Update", and its activate step can delete other caches (`docs/android-shell.md`, "Fix: the Update available prompt").
 3. **A `native` node for the offline world** (jolly-roger `with/embedded-chain`: `web/src/lib/offline-node.ts` `offlineWorldNode`, `web/src/lib/embedded/node.ts` `startEmbeddedNode`, whose `createNode` factory is already injectable, and conquest's `embedded/world.ts` passes it through). When `shell()` is set and the manifest has a running `chain` module:
    - connect with `connectJsonRpc(await moduleEndpoint('chain', 'ws'))` (the WebSocket: 0.5 to 0.7 ms per request on the Pixel 8a against 2.5 for HTTP; the token is added by `moduleEndpoint`);

@@ -37,10 +37,10 @@ Status: v1, Linux and Android, run from a checkout (nothing is published yet). D
 <pagurus>/bin/pagurus run linux|android
 ```
 
-3. In the page, find the shell and its modules with `pagurus-client` (`packages/pagurus-client`, also served by the shell at `/__pagurus/client.js`):
+3. In the page, find the shell and its modules with `@pagurus/client` (`packages/pagurus-client`, also served by the shell at `/__pagurus/client.js`):
 
 ```js
-import {shell, moduleEndpoint, connectJsonRpc} from 'pagurus-client';
+import {shell, moduleEndpoint, connectJsonRpc} from '@pagurus/client';
 
 if (shell()) {
 	const provider = await connectJsonRpc(await moduleEndpoint('chain', 'ws'));

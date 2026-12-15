@@ -1,8 +1,8 @@
-// pagurus-client: what a web app uses to know whether it runs inside a pagurus
+// @pagurus/client: what a web app uses to know whether it runs inside a pagurus
 // shell and to reach the shell's modules. No dependencies, works with or
 // without a bundler (the shell also serves this file at /__pagurus/client.js).
 //
-//   import {shell, manifest, moduleEndpoint, connectJsonRpc} from 'pagurus-client';
+//   import {shell, manifest, moduleEndpoint, connectJsonRpc} from '@pagurus/client';
 //   const s = shell();                       // null in a plain browser
 //   if (s) {
 //     const ws = await moduleEndpoint('chain', 'ws');

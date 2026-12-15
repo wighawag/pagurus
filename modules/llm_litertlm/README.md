@@ -4,7 +4,7 @@ A pagurus module: an on-device LLM (LiteRT-LM through `flutter_edge_ai` and `flu
 
 ## Endpoints
 
-From the manifest: `endpoints.openai` (`http://127.0.0.1:<port>/v1`) and `endpoints.admin` (`.../model`). Every request needs the page's token as `authorization: Bearer <token>` (`authHeaders()` in pagurus-client; an OpenAI client sends it as its API key).
+From the manifest: `endpoints.openai` (`http://127.0.0.1:<port>/v1`) and `endpoints.admin` (`.../model`). Every request needs the page's token as `authorization: Bearer <token>` (`authHeaders()` in @pagurus/client; an OpenAI client sends it as its API key).
 
 - `GET admin/models`: the models the page may load: `id` (catalog id), `name`, `license`, `sizeBytes`, `installed`, `loaded`.
 - `POST admin/load {"model", "backend": "gpu"|"cpu", "maxTokens", "hfToken"}`: downloads the file once (into the app's storage, managed by flutter_edge_ai), then loads it, in the background: answers 202 with the status. `hfToken` is only for models gated on Hugging Face (the Gemma 3 builds); the module does not keep it.
