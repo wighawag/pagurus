@@ -50,6 +50,12 @@ if (shell()) {
 
 `examples/hello-chain/` (a plain page that deploys a contract on the native chain and measures it) and `examples/hello-llm/` (a plain page that downloads and loads a model and asks it a question) are complete examples.
 
+### Sign in through the user's browser
+
+A WebView has none of the user's wallet extensions or sessions. `systemBrowser()` of `@pagurus/client` opens a page in the user's own browser and passes back what a page of the app's origin, open there, POSTs to `/__pagurus/return`. `@etherplay/connect` takes it as `createConnection({systemBrowser: systemBrowser(), signingOrigin: '<the website>'})`, which gives the app the website's accounts if the wallet host's entry for the website names the app's origin. `examples/hello-sign-in/` is a complete example with an end to end test. The test covers Linux.
+
+On Android, name the website's own return address in `android.appLinks`, e.g. `["https://game.example/_etherplay_accounts.html"]`, and serve `/.well-known/assetlinks.json` there with the app's id and signing certificate. The system then opens the app with the answer, also when it was frozen (a little over a minute after the browser opens, on a Pixel 8a) or killed meanwhile, and the app asks as the website, so the wallet host needs no entry for it. Without it the answer comes back over loopback, which waits until the user returns to a frozen app and is lost with a killed one. Tried by hand on Android 17 with Firefox and Chrome, a Google sign-in included, and with the sign-in link copied to a browser that is not the default one.
+
 ## How it works
 
 - **The page's origin** is `http://127.0.0.1:<port>`, fixed per app (its storage is keyed by it). The shell serves the web build there (unpacked once per content version) and reserves `/__pagurus/`.
@@ -70,6 +76,7 @@ if (shell()) {
 | `modules/llm_litertlm` | the on-device LLM module (LiteRT-LM, OpenAI-compatible endpoint, page-driven model loading) |
 | `examples/hello-chain` | a sample web app using the chain |
 | `examples/hello-llm` | a sample web app loading a model and asking it a question |
+| `examples/hello-sign-in` | a sample web app signing in through the user's browser |
 | `schema/pagurus.schema.json` | the config schema |
 | `docs/adr/` | the decisions |
 | `docs/conquest.md` | what conquest needs to adopt pagurus |

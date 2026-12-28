@@ -85,6 +85,7 @@ class PagurusConfig {
     required this.androidMinSdk,
     required this.androidAbis,
     required this.androidSigning,
+    required this.androidAppLinks,
     required this.webviewDebug,
   });
 
@@ -104,6 +105,9 @@ class PagurusConfig {
   final int androidMinSdk;
   final List<String> androidAbis;
   final AndroidSigning? androidSigning;
+
+  /// Exact https addresses of the app's website that open the app.
+  final List<Uri> androidAppLinks;
   final bool webviewDebug;
 
   String get dir => p.dirname(file);
@@ -160,6 +164,13 @@ class PagurusConfig {
     });
     final android = (raw['android'] as Map<String, Object?>?) ?? {};
     final signing = android['signing'] as Map<String, Object?>?;
+    final appLinks = [
+      for (final link in (android['appLinks'] as List?) ?? const [])
+        if (link is String && RegExp(r'^https://[A-Za-z0-9.-]+/[A-Za-z0-9._~/-]*$').hasMatch(link))
+          Uri.parse(link)
+        else
+          throw ConfigError('$file: android.appLinks: "$link" must be an exact https address: no port, query, fragment or wildcard, and only letters, digits and . _ ~ - / in the path'),
+    ];
     return PagurusConfig(
       file: p.absolute(file),
       id: id,
@@ -181,6 +192,7 @@ class PagurusConfig {
               keyAlias: need<String>(signing, 'keyAlias', 'android.signing.'),
               propertiesFile: signing['propertiesFile'] is String ? abs(signing['propertiesFile'] as String) : null,
             ),
+      androidAppLinks: appLinks,
       webviewDebug: raw['webviewDebug'] as bool? ?? true,
     );
   }

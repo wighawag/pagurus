@@ -46,6 +46,7 @@ Future<String> generate(PagurusConfig cfg, String platform, {required void Funct
         'platforms': cfg.platforms,
         'minSdk': cfg.androidMinSdk,
         'abis': cfg.androidAbis,
+        'appLinks': cfg.androidAppLinks.map((l) => '$l').toList(),
         'signing': cfg.androidSigning == null
             ? null
             : [cfg.androidSigning!.storeFile, cfg.androidSigning!.keyAlias, cfg.androidSigning!.propertiesFile],
@@ -90,7 +91,7 @@ Future<String> generate(PagurusConfig cfg, String platform, {required void Funct
     await run('flutter', ['pub', 'get'], cwd: work, quiet: true);
   }
 
-  await _writeAssets(cfg, work, home, kept, log: log);
+  await _writeAssets(cfg, platform, work, home, kept, log: log);
   _writeMain(work, kept);
   return work;
 }
@@ -145,7 +146,7 @@ List<ResolvedModule> _resolveModules(String work, List<ModuleDecl> modules) {
   ];
 }
 
-Future<void> _writeAssets(PagurusConfig cfg, String work, String home, List<ResolvedModule> modules,
+Future<void> _writeAssets(PagurusConfig cfg, String platform, String work, String home, List<ResolvedModule> modules,
     {required void Function(String) log}) async {
   final assets = Directory(p.join(work, 'assets', 'pagurus'));
   if (assets.existsSync()) assets.deleteSync(recursive: true);
@@ -184,6 +185,7 @@ Future<void> _writeAssets(PagurusConfig cfg, String work, String home, List<Reso
     'fallback': cfg.fallback,
     'startPath': cfg.startPath,
     'webviewDebug': cfg.webviewDebug,
+    'appLinks': [if (platform == 'android') ...cfg.androidAppLinks.map((l) => '$l')],
     'modules': {
       for (final m in modules) m.decl.id: {'package': m.decl.package, 'config': m.decl.config},
     },
@@ -218,6 +220,28 @@ void _patchAndroid(PagurusConfig cfg, String work) {
         '    <application\n        android:usesCleartextTraffic="true"',
   );
   m = m.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="${_xml(cfg.name)}"');
+  if (cfg.androidAppLinks.isNotEmpty) {
+    // One instance, brought back with the link: a second one would find the
+    // page's port taken and have none of the first one's state.
+    m = m.replaceFirst('android:launchMode="singleTop"', 'android:launchMode="singleTask"');
+    final filters = [
+      for (final link in cfg.androidAppLinks)
+        '            <intent-filter android:autoVerify="true">\n'
+            '                <action android:name="android.intent.action.VIEW"/>\n'
+            '                <category android:name="android.intent.category.DEFAULT"/>\n'
+            '                <category android:name="android.intent.category.BROWSABLE"/>\n'
+            '                <data android:scheme="https" android:host="${_xml(link.host)}" android:path="${_xml(link.path)}"/>\n'
+            '            </intent-filter>\n',
+    ].join();
+    // the shell hands links to the page; Flutter's own handler would push a route
+    m = m.replaceFirst(
+      '        </activity>',
+      '            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>\n$filters        </activity>',
+    );
+    if (!m.contains('singleTask') || !m.contains('autoVerify')) {
+      throw StateError('the Android manifest of this Flutter is not the one pagurus knows how to patch for app links');
+    }
+  }
   manifest.writeAsStringSync(m);
 
   final gradle = File(p.join(work, 'android', 'app', 'build.gradle.kts'));

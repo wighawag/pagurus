@@ -63,6 +63,12 @@
 			"properties": {
 				"minSdk": { "type": "integer", "default": 26 },
 				"abis": { "type": "array", "items": { "enum": ["arm64-v8a", "armeabi-v7a", "x86_64"] }, "default": ["arm64-v8a"] },
+				"appLinks": {
+					"description": "https addresses of the app's website that open the app (Android App Links), each an exact address without query or fragment. The site must serve /.well-known/assetlinks.json naming this app's id and signing certificate. The first one's origin is where the page tells a sign-in to come back.",
+					"type": "array",
+					"items": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+/[A-Za-z0-9._~/-]*$" },
+					"default": []
+				},
 				"signing": {
 					"description": "Release signing by reference: pagurus never reads the passwords (docs/adr/0007).",
 					"type": "object",

@@ -1,0 +1,10 @@
+{
+	"$schema": "../../schema/pagurus.schema.json",
+	"id": "dev.pagurus.hello_sign_in",
+	"name": "pagurus hello sign-in",
+	"version": "0.1.0+1",
+	"port": 18987,
+	"web": {"dir": "web", "build": "node build.mjs"},
+	"platforms": ["linux", "android"],
+	"android": {"appLinks": ["https://connect-demo.etherplay.io/_etherplay_accounts.html"]}
+}

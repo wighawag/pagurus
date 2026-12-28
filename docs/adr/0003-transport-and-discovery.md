@@ -12,6 +12,7 @@ conquest spike 11 measured, on a Pixel 8a, one JSON-RPC request from the WebView
 - Each module listens on its own loopback port (any free port by default) with the server it wants: the chain keeps its Rust HTTP + WebSocket server. WebSocket has no CORS; HTTP modules answer CORS for the page's origin.
 - The shell starts the page with `?pagurus=<platform>&pagurus_token=<token>`. `GET /__pagurus/manifest.json` (same origin, token required) lists the app and, per module, `status` (`running` or `failed` with `error`), `endpoints` (named URLs) and `info`.
 - `GET /__pagurus/client.js` serves the JS client (also the npm package `@pagurus/client`): `shell()`, `manifest()`, `moduleEndpoint(id, name)`, `connectJsonRpc(wsUrl)` (an EIP-1193-shaped provider), `httpJsonRpc(url)`.
+- Added 2026-12-28, for signing in through the user's browser: `POST /__pagurus/open` opens a URL there, `/__pagurus/return` passes what comes back to the page (`packages/pagurus_runtime/lib/src/page_server.dart` has the exact contract), and the start URL carries `pagurus_app_link` when the build has app links. `systemBrowser()` in the client wraps all three.
 - No JS bridge in the v1 contract.
 
 ## Consequences

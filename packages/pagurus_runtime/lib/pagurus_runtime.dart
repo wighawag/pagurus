@@ -20,11 +20,13 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' show AppExitResponse;
 
+import 'package:app_links/app_links.dart';
 import 'package:archive/archive.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:pagurus_module/pagurus_module.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:webview_all_android/webview_all_android.dart' show AndroidWebViewController;
 
@@ -83,6 +85,7 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
   final List<_Running> _modules = [];
   late final AppLifecycleListener _lifecycle;
   bool _stopped = false;
+  StreamSubscription<Uri>? _links;
 
   @override
   void initState() {
@@ -119,6 +122,7 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
         token: token,
         fallback: app.containsKey('fallback') ? app['fallback'] as String? : 'index.html',
         clientJs: await rootBundle.loadString('assets/pagurus/client.js'),
+        openUrl: (url) => launchUrl(url, mode: LaunchMode.externalApplication),
         manifest: () => {
           'pagurus': pagurusVersion,
           'app': {'id': app['id'], 'name': app['name'], 'version': app['version'], 'webVersion': app['webVersion']},
@@ -133,6 +137,17 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
         throw StateError('cannot bind the page origin 127.0.0.1:$port (another instance running?): ${e.message}');
       }
       _server = server;
+
+      // The addresses of the app's website that open the app, the one that
+      // started it included. Any app or site can open them: the page decides
+      // what they are worth.
+      final appLinks = ((app['appLinks'] as List?) ?? const []).cast<String>().map(Uri.parse).toList();
+      if (appLinks.isNotEmpty) {
+        _links = AppLinks().uriLinkStream.listen((uri) {
+          final known = appLinks.any((l) => l.scheme == uri.scheme && l.host == uri.host && l.path == uri.path);
+          if (known && uri.toString().length <= 64 * 1024) server.addReturn({'type': 'app-link', 'url': uri.toString()});
+        });
+      }
 
       await Future.wait(_modules.map((r) async {
         final ctx = ModuleContext(
@@ -169,6 +184,7 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
         'pagurus': platform,
         'pagurus_token': token,
         'pagurus_boot_ms': '$bootMs',
+        if (appLinks.isNotEmpty) 'pagurus_app_link': appLinks.first.toString(),
       });
       final c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -219,6 +235,7 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
   Future<void> _stopAll() async {
     if (_stopped) return;
     _stopped = true;
+    await _links?.cancel();
     for (final r in _modules) {
       try {
         await r.module?.stop();

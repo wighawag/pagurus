@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 /// Serves the web app on the page's origin, `http://127.0.0.1:<port>`, plus the
 /// shell's reserved path `/__pagurus/` (docs/adr/0003):
@@ -10,6 +12,17 @@ import 'dart:io';
 ///   (it never does: the token only reaches the page in its start URL).
 /// - `/__pagurus/client.js`: the JS client (the same file as the npm package
 ///   `@pagurus/client`), for pages without a bundler.
+/// - `POST /__pagurus/open` `{url}`: opens an http(s) URL in the user's
+///   browser. Needs the token.
+/// - `POST /__pagurus/return`: a page of this origin open in the user's
+///   BROWSER hands something back to the app (a sign-in's answer). It cannot
+///   have the token, so what it posts is untrusted: it is taken only from this
+///   origin, for a while after an `open`, bounded, and never interpreted.
+/// - `GET /__pagurus/return?after=<n>`: the app's page reads what was handed
+///   back, as a JSON array of `{n, message}`; waits up to [returnWait] for the
+///   first. `after` acknowledges: messages up to it are dropped, the others are
+///   kept, since the page that asked may be gone (reloaded) before the answer
+///   reaches it. Needs the token.
 ///
 /// Everything else is a file of the web build; a path with no file extension
 /// that is not a file answers [fallback] (an SPA shell), if set.
@@ -21,6 +34,9 @@ class PageServer {
     required this.fallback,
     required this.manifest,
     required this.clientJs,
+    required this.openUrl,
+    this.returnWait = const Duration(seconds: 25),
+    this.returnWindow = const Duration(minutes: 15),
   });
 
   final String webDir;
@@ -29,6 +45,20 @@ class PageServer {
   final String? fallback;
   final Map<String, Object?> Function() manifest;
   final String clientJs;
+
+  /// Opens a URL in the user's browser; false when nothing could.
+  final Future<bool> Function(Uri url) openUrl;
+  final Duration returnWait;
+  final Duration returnWindow;
+
+  static const _maxReturnBytes = 64 * 1024;
+  static const _maxReturns = 8;
+  // the JSON text as it came: untrusted, so not walked again to encode it
+  final List<(int, String)> _returns = [];
+  int _lastReturn = 0;
+  DateTime? _returnsUntil;
+  Completer<void>? _returned;
+
   HttpServer? _server;
 
   String get origin => 'http://127.0.0.1:$port';
@@ -55,6 +85,8 @@ class PageServer {
     final res = req.response;
     res.headers.set('cache-control', 'no-store');
     final path = req.uri.path;
+    if (path == '/__pagurus/open') return _open(req);
+    if (path == '/__pagurus/return') return _return(req);
     if (req.method != 'GET' && req.method != 'HEAD') {
       res.statusCode = HttpStatus.methodNotAllowed;
       return res.close();
@@ -85,6 +117,91 @@ class PageServer {
     return res.close();
   }
 
+  bool _hasToken(HttpRequest req) =>
+      req.headers.value('authorization') == 'Bearer $token' || req.uri.queryParameters['token'] == token;
+
+  Future<void> _answer(HttpRequest req, int status, [String? json]) {
+    final res = req.response..statusCode = status;
+    if (json != null) {
+      final body = utf8.encode(json);
+      res.headers.contentType = ContentType.json;
+      res.contentLength = body.length;
+      res.add(body);
+    }
+    return res.close();
+  }
+
+  /// The body and its text, or null when it is too large or not JSON.
+  Future<(Object?, String)?> _body(HttpRequest req) async {
+    if (req.contentLength > _maxReturnBytes) return null;
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in req) {
+      bytes.add(chunk);
+      if (bytes.length > _maxReturnBytes) return null;
+    }
+    try {
+      final text = utf8.decode(bytes.takeBytes());
+      return (jsonDecode(text), text);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> _open(HttpRequest req) async {
+    if (req.method != 'POST') return _answer(req, HttpStatus.methodNotAllowed);
+    final from = req.headers.value('origin');
+    if (from != null && from != origin) return _answer(req, HttpStatus.forbidden);
+    if (!_hasToken(req)) return _answer(req, HttpStatus.unauthorized);
+    final body = (await _body(req))?.$1;
+    final url = body is Map && body['url'] is String ? Uri.tryParse(body['url'] as String) : null;
+    // http(s) only: another scheme starts another program
+    if (url == null || !(url.isScheme('http') || url.isScheme('https')) || url.host.isEmpty) {
+      return _answer(req, HttpStatus.badRequest);
+    }
+    _returnsUntil = DateTime.now().add(returnWindow);
+    var opened = false;
+    try {
+      opened = await openUrl(url);
+    } catch (_) {}
+    return _answer(req, opened ? HttpStatus.noContent : HttpStatus.badGateway);
+  }
+
+  /// Keep [message] for the page to take. Untrusted, whoever it came from.
+  void addReturn(Object message) => _addReturn(jsonEncode(message));
+
+  void _addReturn(String json) {
+    _returns.add((++_lastReturn, json));
+    if (_returns.length > _maxReturns) _returns.removeAt(0);
+    _returned?.complete();
+    _returned = null;
+  }
+
+  Future<void> _return(HttpRequest req) async {
+    final from = req.headers.value('origin');
+    if (req.method == 'POST') {
+      // A browser always sends Origin on a POST, so no other site can post here
+      // itself. It can still open a page of this origin that does (the bridge
+      // page posts what its URL holds), so this vouches for nothing.
+      if (from != origin) return _answer(req, HttpStatus.forbidden);
+      final until = _returnsUntil;
+      if (until == null || DateTime.now().isAfter(until)) return _answer(req, HttpStatus.conflict);
+      final body = await _body(req);
+      if (body == null) return _answer(req, HttpStatus.badRequest);
+      _addReturn(body.$2);
+      return _answer(req, HttpStatus.noContent);
+    }
+    if (req.method != 'GET') return _answer(req, HttpStatus.methodNotAllowed);
+    if (from != null && from != origin) return _answer(req, HttpStatus.forbidden);
+    if (!_hasToken(req)) return _answer(req, HttpStatus.unauthorized);
+    final after = int.tryParse(req.uri.queryParameters['after'] ?? '') ?? 0;
+    _returns.removeWhere((r) => r.$1 <= after);
+    if (_returns.isEmpty) {
+      final waiting = _returned ??= Completer<void>();
+      await waiting.future.timeout(returnWait, onTimeout: () {});
+    }
+    return _answer(req, HttpStatus.ok, '[${_returns.map((r) => '{"n":${r.$1},"message":${r.$2}}').join(',')}]');
+  }
+
   Future<void> _shell(HttpRequest req, String what) async {
     final res = req.response;
     switch (what) {
@@ -94,8 +211,7 @@ class PageServer {
         res.contentLength = body.length;
         res.add(body);
       case 'manifest.json':
-        final auth = req.headers.value('authorization');
-        if (auth != 'Bearer $token' && req.uri.queryParameters['token'] != token) {
+        if (!_hasToken(req)) {
           res.statusCode = HttpStatus.unauthorized;
           break;
         }

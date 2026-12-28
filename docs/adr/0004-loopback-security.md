@@ -14,6 +14,9 @@ A loopback port is reachable by every process on the device and, on a desktop, b
 - A request with an `Origin` header other than the page's origin is refused (403) even with the token; CORS is answered for the page's origin only (echoed, never `*`). Preflights carry no credentials and are answered.
 - `pagurus_module` provides `LoopbackGuard` for Dart modules; the Rust node implements the same rules (`modules/evm_chain/rust/src/server.rs`, tested in `modules/evm_chain/test/module_test.dart`).
 
+- One endpoint takes no token: `POST /__pagurus/return`, for a page of the app's origin open in the user's browser, which must not have it. It requires the page's `Origin` (which keeps other sites from posting, not from opening a page of this origin that posts what its URL holds), is open only for 15 minutes after the app opened the browser, is bounded, and its content is passed on as untrusted: a sign-in's answer is encrypted to a key only the page holds.
+- App links (`android.appLinks`) reach the page the same way and are as untrusted: any app or site can open one. Only the exact addresses configured are passed on.
+
 ## Consequences
 
 - The static web app itself is served without the token (it is the app's public code).
