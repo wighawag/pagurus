@@ -34,3 +34,15 @@ test('onReturn: acknowledges what it passed on, and nothing it could not', async
 	stopSecond();
 	waiting.shift()([]);
 });
+
+test('a website is not the shell, whatever a link to it says', async () => {
+	const {shell, systemBrowser} = await import('./index.js');
+	const search = '?pagurus=linux&pagurus_token=t&pagurus_app_link=nonsense';
+	for (const origin of ['https://game.example', 'http://localhost:1', 'http://127.0.0.1.evil.example']) {
+		globalThis.location = {search, origin};
+		assert.equal(shell(), null);
+		assert.equal(systemBrowser(), undefined);
+	}
+	globalThis.location = {search: '?pagurus=linux&pagurus_token=t', origin: 'http://127.0.0.1:1'};
+	assert.equal(shell()?.platform, 'linux');
+});

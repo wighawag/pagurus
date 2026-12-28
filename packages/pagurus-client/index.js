@@ -21,6 +21,8 @@ const APP_LINK_KEY = 'pagurus_app_link';
 /** @returns {{platform: string, token: string, origin: string, appLink?: string} | null} */
 export function shell() {
 	if (typeof location === 'undefined') return null;
+	// The shell's page is on loopback. Anywhere else the query is what a link says.
+	if (!/^http:\/\/127\.0\.0\.1(:|$)/.test(location.origin)) return null;
 	const q = new URLSearchParams(location.search);
 	let platform = q.get('pagurus');
 	let token = q.get('pagurus_token');
