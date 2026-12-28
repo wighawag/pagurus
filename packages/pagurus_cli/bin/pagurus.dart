@@ -3,9 +3,13 @@
 import 'dart:io';
 
 import 'package:pagurus_cli/pagurus_cli.dart';
+import 'package:path/path.dart' as p;
 
 const usage = '''
 pagurus $toolVersion: package a web app as a desktop and mobile app with native modules
+
+Run it where the web app is, or its repository, once the web app is built. The name,
+icon and colour are the web app's own; a pagurus.json says the rest, if anything.
 
 usage: pagurus <command> [platform] [--config pagurus.json]
 
@@ -17,7 +21,7 @@ commands:
 ''';
 
 Future<void> main(List<String> args) async {
-  String config = 'pagurus.json';
+  String? config;
   final rest = <String>[];
   for (var i = 0; i < args.length; i++) {
     if (args[i] == '--config' && i + 1 < args.length) {
@@ -42,7 +46,14 @@ Future<void> main(List<String> args) async {
           stderr.writeln('pagurus ${rest[0]}: which platform? linux or android');
           exit(2);
         }
-        final cfg = PagurusConfig.load(config);
+        final file = config ?? 'pagurus.json';
+        final optional = config == null;
+        final webBuild = PagurusConfig.webBuildOf(file, optional: optional);
+        if (webBuild != null && rest[0] != 'generate') {
+          say('web build: $webBuild');
+          await run('sh', ['-c', webBuild], cwd: p.dirname(p.absolute(file)));
+        }
+        final cfg = PagurusConfig.load(file, optional: optional);
         if (!cfg.platforms.contains(rest[1])) {
           throw ConfigError('${cfg.file} does not list ${rest[1]} in "platforms"');
         }

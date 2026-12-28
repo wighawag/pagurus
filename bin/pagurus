@@ -1,11 +1,71 @@
-#!/usr/bin/env bash
-# Runs the pagurus CLI from this checkout (inside `nix-shell shell.nix` on
-# NixOS, or with Flutter on PATH elsewhere).
-set -euo pipefail
-home="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-cli="$home/packages/pagurus_cli"
-if [ ! -f "$cli/.dart_tool/package_config.json" ]; then
-	(cd "$cli" && dart pub get >/dev/null)
-fi
-export PAGURUS_HOME="$home"
-exec dart "$cli/bin/pagurus.dart" "$@"
+#!/usr/bin/env node
+// Runs the pagurus CLI (Dart, packages/pagurus_cli), from a checkout or as the
+// npm package @pagurus/cli. Needs Flutter: on PATH, or through this package's
+// shell.nix where there is nix-shell.
+import {spawnSync} from 'node:child_process';
+import {accessSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync} from 'node:fs';
+import {homedir} from 'node:os';
+import {delimiter, dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const root = dirname(dirname(realpathSync(fileURLToPath(import.meta.url))));
+
+/**
+ * Where Dart works from: the checkout itself, else a copy in the user's cache.
+ * Dart and Flutter write beside the sources, which node_modules is not for: it
+ * may be read-only, shared between projects (pnpm) or gone after the run (npx).
+ */
+function home() {
+	if (existsSync(join(root, '.git'))) return root;
+	const {version} = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+	const cache = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'pagurus');
+	const dir = join(cache, version);
+	if (existsSync(dir)) return dir;
+	mkdirSync(cache, {recursive: true});
+	const copy = mkdtempSync(join(cache, '.copy-'));
+	cpSync(root, copy, {recursive: true, filter: (f) => f !== join(root, 'node_modules')});
+	try {
+		renameSync(copy, dir); // whole, or not there
+	} catch (e) {
+		rmSync(copy, {recursive: true, force: true});
+		if (!existsSync(dir)) throw e; // else another run was first
+	}
+	return dir;
+}
+
+function onPath(name) {
+	return (process.env.PATH || '').split(delimiter).some((d) => {
+		try {
+			accessSync(join(d, name), constants.X_OK);
+			return d !== '';
+		} catch {
+			return false;
+		}
+	});
+}
+
+function run(exe, args, options) {
+	const r = spawnSync(exe, args, {stdio: 'inherit', ...options});
+	if (r.error) throw r.error;
+	return r.status ?? 1;
+}
+
+const args = process.argv.slice(2);
+const pagurusHome = home();
+const cli = join(pagurusHome, 'packages/pagurus_cli');
+
+if (!onPath('flutter')) {
+	if (onPath('nix-shell') && !process.env.PAGURUS_IN_NIX_SHELL) {
+		console.log('pagurus: no flutter on PATH, using nix-shell (the first time downloads the toolchain)');
+		const quote = (s) => `'${s.replaceAll("'", "'\\''")}'`;
+		const command = [process.execPath, fileURLToPath(import.meta.url), ...args].map(quote).join(' ');
+		process.exit(run('nix-shell', [join(pagurusHome, 'shell.nix'), '--run', command], {env: {...process.env, PAGURUS_IN_NIX_SHELL: '1'}}));
+	}
+	console.error('pagurus: needs Flutter >= 3.38 on PATH (https://docs.flutter.dev/get-started/install), and the Android SDK to build for Android');
+	process.exit(1);
+}
+if (!existsSync(join(cli, '.dart_tool/package_config.json'))) {
+	const status = run('dart', ['pub', 'get'], {cwd: cli, stdio: ['ignore', 'ignore', 'inherit']});
+	if (status !== 0) process.exit(status);
+}
+process.exit(run('dart', [join(cli, 'bin/pagurus.dart'), ...args], {env: {...process.env, PAGURUS_HOME: pagurusHome}}));

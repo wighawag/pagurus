@@ -2,17 +2,18 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://github.com/wighawag/pagurus/schema/pagurus.schema.json",
 	"title": "pagurus.json",
-	"description": "A web app packaged by pagurus: identity, web build, platforms and native modules (docs/adr/0005).",
+	"description": "A web app packaged by pagurus: identity, web build, platforms and native modules (docs/adr/0005). Everything is optional: what is left out comes from the web app (docs/adr/0012).",
 	"type": "object",
-	"required": ["id", "name", "web"],
 	"properties": {
 		"$schema": { "type": "string" },
 		"id": {
-			"description": "Reverse-domain id of lower-case words; also the Android application id. The last word is the Flutter project name.",
+			"description": "Reverse-domain id of lower-case words; also the Android application id. The last word is the Flutter project name. Default: `appId` of src/web-config.json, else one derived from the website or the name, which a release (android.signing) refuses.",
 			"type": "string",
 			"pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
 		},
-		"name": { "description": "Display name (launcher label, window title).", "type": "string" },
+		"name": { "description": "Display name (launcher label, window title). Default: the name in src/web-config.json, else in the web manifest.", "type": "string" },
+		"icon": { "description": "A PNG for the launcher, relative to this file. Default: the web manifest's largest.", "type": "string" },
+		"maskableIcon": { "description": "A PNG that fills the launcher's shape and may be cropped to it (a web manifest's `maskable`).", "type": "string" },
 		"version": { "description": "pubspec form: 1.2.3+4 (the build number is the Android versionCode).", "type": "string", "default": "0.1.0+1" },
 		"port": {
 			"description": "Fixed loopback port of the page's origin (its storage is keyed by it). Default: derived from the id.",
@@ -22,11 +23,10 @@
 		},
 		"web": {
 			"type": "object",
-			"required": ["dir"],
 			"properties": {
-				"dir": { "description": "The built web app (with index.html), relative to this file.", "type": "string" },
+				"dir": { "description": "The built web app (with index.html), relative to this file. Default: build, dist or out, here or in web/.", "type": "string" },
 				"build": { "description": "A shell command run here before packaging, e.g. \"pnpm build\".", "type": "string" },
-				"fallback": { "description": "The file answered for an unknown path without a file extension (SPA fallback): index.html, or 404.html for SvelteKit's adapter-static; null for none.", "type": ["string", "null"], "default": "index.html" },
+				"fallback": { "description": "The file answered for an unknown path without a file extension (SPA fallback): index.html, or 404.html for SvelteKit's adapter-static; null for none. Default: 200.html or 404.html if the build has one, else index.html.", "type": ["string", "null"] },
 				"startPath": { "description": "The path the WebView opens.", "type": "string", "default": "/" }
 			},
 			"additionalProperties": false
@@ -64,10 +64,9 @@
 				"minSdk": { "type": "integer", "default": 26 },
 				"abis": { "type": "array", "items": { "enum": ["arm64-v8a", "armeabi-v7a", "x86_64"] }, "default": ["arm64-v8a"] },
 				"appLinks": {
-					"description": "https addresses of the app's website that open the app (Android App Links), each an exact address without query or fragment. The site must serve /.well-known/assetlinks.json naming this app's id and signing certificate. The first one's origin is where the page tells a sign-in to come back.",
+					"description": "https addresses of the app's website that open the app (Android App Links), each an exact address without query or fragment. The site must serve /.well-known/assetlinks.json naming this app's id and signing certificate. The first one's origin is where the page tells a sign-in to come back. Default: the _etherplay_accounts.html of the website (canonicalURL in src/web-config.json), when the build has that file.",
 					"type": "array",
-					"items": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+/[A-Za-z0-9._~/-]*$" },
-					"default": []
+					"items": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+/[A-Za-z0-9._~/-]*$" }
 				},
 				"signing": {
 					"description": "Release signing by reference: pagurus never reads the passwords (docs/adr/0007).",

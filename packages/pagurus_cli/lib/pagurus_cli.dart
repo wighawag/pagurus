@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -7,6 +8,7 @@ import 'src/generate.dart';
 import 'src/proc.dart';
 
 export 'src/config.dart';
+export 'src/detect.dart';
 export 'src/generate.dart';
 export 'src/proc.dart';
 
@@ -21,12 +23,17 @@ const _androidTargets = {
 /// Builds the app for [platform]; returns the artifact (the Linux bundle
 /// directory or the APK) copied under `dist/` beside the config.
 Future<String> build(PagurusConfig cfg, String platform) async {
-  if (cfg.webBuild != null) {
-    say('web build: ${cfg.webBuild}');
-    await run('sh', ['-c', cfg.webBuild!], cwd: cfg.dir);
+  say('${cfg.name}, from ${p.relative(cfg.webDir)}');
+  if (cfg.idWasDerived) {
+    say('app id ${cfg.id}: nobody chose it, so it is only for trying the app. A release needs "appId" in web-config.json (or "id" in pagurus.json)');
   }
   final work = await generate(cfg, platform, log: say);
-  final dist = Directory(p.join(cfg.dir, 'dist'))..createSync(recursive: true);
+  final dist = Directory(cfg.outDir);
+  if (!dist.existsSync()) {
+    dist.createSync(recursive: true);
+    // no .gitignore of the app has to know about it
+    File(p.join(dist.path, '.gitignore')).writeAsStringSync('*\n');
+  }
   final version = cfg.version.split('+').first;
   switch (platform) {
     case 'linux':
@@ -53,9 +60,41 @@ Future<String> build(PagurusConfig cfg, String platform) async {
       File(apk).copySync(out);
       final signed = cfg.androidSigning == null ? 'signed with the debug key, for sideloading' : 'signed with ${cfg.androidSigning!.storeFile}';
       say('built $out (${(File(out).lengthSync() / 1e6).toStringAsFixed(1)} MB, $signed)');
+      await _assetLinks(cfg, out, dist.path);
       return out;
   }
   throw ConfigError('unknown platform $platform');
+}
+
+/// An app link opens the app only if the website names it: writes what the
+/// website must serve, since it needs the certificate this build was signed with.
+Future<void> _assetLinks(PagurusConfig cfg, String apk, String dist) async {
+  if (cfg.androidAppLinks.isEmpty) return;
+  final hosts = {for (final l in cfg.androidAppLinks) l.host};
+  final certs = await _certificateOf(apk);
+  if (certs == null) {
+    say('app links: ${hosts.join(', ')} must serve /.well-known/assetlinks.json naming ${cfg.id} and its signing certificate');
+    return;
+  }
+  final file = File(p.join(dist, 'assetlinks.json'));
+  file.writeAsStringSync('${const JsonEncoder.withIndent('\t').convert([
+        {
+          'relation': ['delegate_permission/common.handle_all_urls'],
+          'target': {'namespace': 'android_app', 'package_name': cfg.id, 'sha256_cert_fingerprints': [certs]},
+        }
+      ])}\n');
+  say('app links: signing in needs ${hosts.map((h) => 'https://$h/.well-known/assetlinks.json').join(', ')} to be ${file.path}');
+}
+
+Future<String?> _certificateOf(String apk) async {
+  final sdk = Platform.environment['ANDROID_HOME'];
+  final tools = Directory(p.join(sdk ?? '', 'build-tools'));
+  if (sdk == null || !tools.existsSync()) return null;
+  final versions = tools.listSync().map((d) => d.path).toList()..sort();
+  final out = await capture(p.join(versions.last, 'apksigner'), ['verify', '--print-certs', apk]);
+  final hex = RegExp('SHA-256 digest: ([0-9a-f]{64})').firstMatch(out ?? '')?[1];
+  if (hex == null) return null;
+  return [for (var i = 0; i < 64; i += 2) hex.substring(i, i + 2).toUpperCase()].join(':');
 }
 
 /// Runs what [build] produced: the Linux binary in the foreground, or the APK

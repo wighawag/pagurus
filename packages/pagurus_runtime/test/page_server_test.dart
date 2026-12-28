@@ -119,6 +119,16 @@ void main() {
     expect(await take(), [{'type': 'app-link', 'url': 'https://game.example/back#x'}]);
   });
 
+  test('a service worker script is refused, and only to become one', () async {
+    File('${web.path}/service-worker.js').writeAsStringSync('// worker');
+    expect((await send('GET', '/service-worker.js')).$1, 200);
+    final req = await client.open('GET', '127.0.0.1', port, '/service-worker.js');
+    req.headers.set('service-worker', 'script');
+    final res = await req.close();
+    await res.drain<void>();
+    expect(res.statusCode, 404);
+  });
+
   test('what is kept is bounded', () async {
     await open('https://wallet.example/');
     for (var i = 0; i < 12; i++) {

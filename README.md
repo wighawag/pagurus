@@ -4,20 +4,31 @@ Package any built web app as a desktop and mobile app: a Flutter shell shows the
 
 Like the hermit crab it is named after, the web app stays soft and moves into a native shell, and can move to a bigger one later.
 
-Status: v1, Linux and Android, run from a checkout (nothing is published yet). Decisions are in `docs/adr/`.
+Status: v1, Linux and Android. Decisions are in `docs/adr/`.
 
 ## Use it
 
-1. Beside your web app, write a `pagurus.json` (schema: `schema/pagurus.schema.json`):
+Build your web app, then, where it is (or in the repository that has it in `web/`):
+
+```sh
+npx @pagurus/cli build android    # dist/<name>-<version>.apk (debug-signed, sideload)
+npx @pagurus/cli build linux      # dist/<name>-linux-x64/ and a tarball
+npx @pagurus/cli run linux|android
+npx @pagurus/cli doctor
+```
+
+It needs Flutter >= 3.38, plus the Android SDK and NDK for Android, or GTK 3 and the WebKitGTK 4.1 dev package for Linux. With `nix-shell` and no Flutter on PATH, it gets all of that by itself. From a checkout of this repository, `<pagurus>/bin/pagurus` is the same command.
+
+The name, icon and colour come from the web app: its web manifest, or `src/web-config.json` in the SvelteKit templates. The build folder (`build`, `dist` or `out`) and the fallback page (`200.html`, `404.html`, else `index.html`) are detected. There is no service worker in the app, and no change to make for that: its script is refused.
+
+**Before you release, choose the app id**: `"appId": "com.yourdomain.game"` in `src/web-config.json`, or `"id"` in `pagurus.json`. It can never change afterwards. Until then a derived one lets you try the app, and a build signed for release refuses it.
+
+A `pagurus.json` beside the web app says anything else (schema: `schema/pagurus.schema.json`), such as native modules, release signing or the version:
 
 ```json
 {
 	"$schema": "<pagurus>/schema/pagurus.schema.json",
-	"id": "dev.example.my_app",
-	"name": "My App",
 	"version": "0.1.0+1",
-	"web": {"dir": "build", "build": "pnpm build", "fallback": "index.html"},
-	"platforms": ["linux", "android"],
 	"modules": {
 		"chain": {
 			"package": "pagurus_evm_chain",
@@ -28,16 +39,9 @@ Status: v1, Linux and Android, run from a checkout (nothing is published yet). D
 }
 ```
 
-2. Build or run, from the folder of `pagurus.json` (on NixOS inside `nix-shell <pagurus>/shell.nix`; elsewhere with Flutter >= 3.38, the Android SDK and NDK, GTK 3 and WebKitGTK 4.1 dev packages, and Rust with `rustup target add aarch64-linux-android`):
+Modules with Rust code need Rust too, with `rustup target add aarch64-linux-android` for Android.
 
-```sh
-<pagurus>/bin/pagurus doctor
-<pagurus>/bin/pagurus build linux      # dist/<name>-linux-x64/ and a tarball
-<pagurus>/bin/pagurus build android    # dist/<name>-<version>.apk (debug-signed, sideload)
-<pagurus>/bin/pagurus run linux|android
-```
-
-3. In the page, find the shell and its modules with `@pagurus/client` (`packages/pagurus-client`, also served by the shell at `/__pagurus/client.js`):
+In the page, find the shell and its modules with `@pagurus/client` (`packages/pagurus-client`, also served by the shell at `/__pagurus/client.js`):
 
 ```js
 import {shell, moduleEndpoint, connectJsonRpc} from '@pagurus/client';
@@ -54,7 +58,7 @@ if (shell()) {
 
 A WebView has none of the user's wallet extensions or sessions. `systemBrowser()` of `@pagurus/client` opens a page in the user's own browser and passes back what a page of the app's origin, open there, POSTs to `/__pagurus/return`. `@etherplay/connect` takes it as `createConnection({systemBrowser: systemBrowser(), signingOrigin: '<the website>'})`, which gives the app the website's accounts if the wallet host's entry for the website names the app's origin. `examples/hello-sign-in/` is a complete example with an end to end test. The test covers Linux.
 
-On Android, name the website's own return address in `android.appLinks`, e.g. `["https://game.example/_etherplay_accounts.html"]`, and serve `/.well-known/assetlinks.json` there with the app's id and signing certificate. The system then opens the app with the answer, also when it was frozen (a little over a minute after the browser opens, on a Pixel 8a) or killed meanwhile, and the app asks as the website, so the wallet host needs no entry for it. Without it the answer comes back over loopback, which waits until the user returns to a frozen app and is lost with a killed one. Tried by hand on Android 17 with Firefox and Chrome, a Google sign-in included, and with the sign-in link copied to a browser that is not the default one.
+On Android the answer comes back through an address of the website that opens the app: its `_etherplay_accounts.html`, found by itself when the build has that file and `canonicalURL` is a public website, or named in `android.appLinks`. The website must serve the `dist/assetlinks.json` the build wrote, as `/.well-known/assetlinks.json`. The system then opens the app with the answer, also when it was frozen (a little over a minute after the browser opens, on a Pixel 8a) or killed meanwhile, and the app asks as the website, so the wallet host needs no entry for it. Without it the answer comes back over loopback, which waits until the user returns to a frozen app and is lost with a killed one. Tried by hand on Android 17 with Firefox and Chrome, a Google sign-in included, and with the sign-in link copied to a browser that is not the default one.
 
 ## How it works
 
@@ -68,7 +72,7 @@ On Android, name the website's own return address in `android.appLinks`, e.g. `[
 
 | path | what |
 | --- | --- |
-| `packages/pagurus_cli` | the CLI (`bin/pagurus` runs it from this checkout) |
+| `packages/pagurus_cli` | the CLI (`bin/pagurus` runs it; `package.json` publishes it as `@pagurus/cli`) |
 | `packages/pagurus_runtime` | the shell at run time: page server, module host, manifest, WebView |
 | `packages/pagurus_module` | the module contract and `LoopbackGuard` for Dart modules |
 | `packages/pagurus-client` | the page's JS client (npm package, no dependencies) |

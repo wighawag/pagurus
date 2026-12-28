@@ -98,6 +98,12 @@ class PageServer {
       res.statusCode = HttpStatus.badRequest;
       return res.close();
     }
+    // No service worker in the app: the files are here already, and the app is
+    // updated by its next version. A page that asks for one carries on without.
+    if (req.headers.value('service-worker') == 'script') {
+      res.statusCode = HttpStatus.notFound;
+      return res.close();
+    }
     var file = File('$webDir/${segments.join('/')}');
     if (path.endsWith('/') || segments.isEmpty || Directory(file.path).existsSync()) {
       file = File('${file.path}/index.html'.replaceAll('//', '/'));

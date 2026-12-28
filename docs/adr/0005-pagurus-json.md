@@ -1,6 +1,6 @@
 # 5. The web app declares itself in pagurus.json
 
-Status: accepted (2026-12-15, the human, grilling round 1 Q4)
+Status: accepted (2026-12-15, the human, grilling round 1 Q4); the file and most of its fields are optional since 0012
 
 ## Decision
 

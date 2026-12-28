@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'config.dart';
 import 'proc.dart';
 
+/// The version of the npm package @pagurus/cli (package.json at the root).
 const toolVersion = '0.1.0';
 
 /// The repository pagurus runs from (its runtime, module SDK, JS client and
@@ -41,6 +42,12 @@ Future<String> generate(PagurusConfig cfg, String platform, {required void Funct
   final stamp = sha256
       .convert(utf8.encode(jsonEncode({
         'tool': toolVersion,
+        // (a checkout changes without its version: what patches the project is part of it)
+        'generator': sha256.convert(File(p.join(home, 'packages', 'pagurus_cli', 'lib', 'src', 'generate.dart')).readAsBytesSync()).toString(),
+        'icons': [
+          for (final i in [cfg.icon, cfg.maskableIcon]) i == null ? null : sha256.convert(File(i).readAsBytesSync()).toString(),
+        ],
+        'color': cfg.color,
         'id': cfg.id,
         'name': cfg.name,
         'platforms': cfg.platforms,
@@ -154,7 +161,7 @@ Future<void> _writeAssets(PagurusConfig cfg, String platform, String work, Strin
 
   final webDir = Directory(cfg.webDir);
   if (!File(p.join(cfg.webDir, 'index.html')).existsSync()) {
-    throw ConfigError('the web build ${cfg.webDir} has no index.html (did web.build run?)');
+    throw ConfigError('the web build ${cfg.webDir} has no index.html: build the web app first');
   }
   // the version is a hash of the files (names and contents), so an unchanged
   // build is not unpacked again on the device
@@ -175,6 +182,9 @@ Future<void> _writeAssets(PagurusConfig cfg, String platform, String work, Strin
 
   File(p.join(assets.path, 'client.js'))
       .writeAsBytesSync(File(p.join(home, 'packages', 'pagurus-client', 'index.js')).readAsBytesSync());
+
+  final icon = cfg.icon ?? cfg.maskableIcon;
+  if (icon != null) File(icon).copySync(p.join(assets.path, 'icon.png'));
 
   File(p.join(assets.path, 'app.json')).writeAsStringSync(const JsonEncoder.withIndent('  ').convert({
     'id': cfg.id,
@@ -211,6 +221,7 @@ void _writeMain(String work, List<ResolvedModule> modules) {
 }
 
 void _patchAndroid(PagurusConfig cfg, String work) {
+  _patchAndroidLooks(cfg, p.join(work, 'android', 'app', 'src', 'main', 'res'));
   final manifest = File(p.join(work, 'android', 'app', 'src', 'main', 'AndroidManifest.xml'));
   var m = manifest.readAsStringSync();
   m = m.replaceFirst(
@@ -283,6 +294,48 @@ android.lint {
   gradle.writeAsStringSync(g);
 }
 
+/// The launcher icon and the colour behind the page while it starts.
+void _patchAndroidLooks(PagurusConfig cfg, String res) {
+  void write(String path, String content) => File(p.join(res, path))
+    ..parent.createSync(recursive: true)
+    ..writeAsStringSync('<?xml version="1.0" encoding="utf-8"?>\n$content\n');
+  final color = cfg.color;
+  if (color != null) {
+    write('values/pagurus.xml', '<resources>\n    <color name="pagurus_background">$color</color>\n</resources>');
+    for (final d in ['drawable', 'drawable-v21']) {
+      write('$d/launch_background.xml',
+          '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n    <item android:drawable="@color/pagurus_background" />\n</layer-list>');
+    }
+    for (final v in ['values', 'values-night']) {
+      final f = File(p.join(res, v, 'styles.xml'));
+      if (f.existsSync()) f.writeAsStringSync(f.readAsStringSync().replaceAll('?android:colorBackground', '@color/pagurus_background'));
+    }
+  }
+  final plain = cfg.icon ?? cfg.maskableIcon;
+  if (plain == null) return;
+  // one size, the system scales it: the largest density, so never up
+  for (final d in ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+    final f = File(p.join(res, 'mipmap-$d', 'ic_launcher.png'));
+    if (f.existsSync()) f.deleteSync();
+  }
+  Directory(p.join(res, 'mipmap-xxxhdpi')).createSync(recursive: true);
+  File(plain).copySync(p.join(res, 'mipmap-xxxhdpi', 'ic_launcher.png'));
+  Directory(p.join(res, 'drawable-nodpi')).createSync(recursive: true);
+  final maskable = cfg.maskableIcon;
+  File(maskable ?? plain).copySync(p.join(res, 'drawable-nodpi', 'pagurus_icon.png'));
+  // Android shows the middle 72dp of an adaptive icon's 108, cropped to the
+  // launcher's shape. A maskable icon is made to fill that; another one has to
+  // fit in the circle every shape keeps.
+  final inset = maskable == null ? '27%' : '16.7%';
+  write('drawable/pagurus_icon_foreground.xml',
+      '<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/pagurus_icon" android:inset="$inset" />');
+  write('mipmap-anydpi-v26/ic_launcher.xml', '''
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="${color == null ? '@android:color/white' : '@color/pagurus_background'}" />
+    <foreground android:drawable="@drawable/pagurus_icon_foreground" />
+</adaptive-icon>'''.trim());
+}
+
 void _patchLinux(PagurusConfig cfg, String work) {
   final f = File(p.join(work, 'linux', 'runner', 'my_application.cc'));
   if (!f.existsSync()) return;
@@ -290,6 +343,22 @@ void _patchLinux(PagurusConfig cfg, String work) {
   var s = f.readAsStringSync();
   s = s.replaceAll(RegExp(r'gtk_header_bar_set_title\(header_bar, "[^"]*"\)'), 'gtk_header_bar_set_title(header_bar, $title)');
   s = s.replaceAll(RegExp(r'gtk_window_set_title\(window, "[^"]*"\)'), 'gtk_window_set_title(window, $title)');
+  if (cfg.color != null) {
+    s = s.replaceFirst('gdk_rgba_parse(&background_color, "#000000")', 'gdk_rgba_parse(&background_color, "${cfg.color}")');
+  }
+  if (cfg.icon != null || cfg.maskableIcon != null) {
+    // (X11; a Wayland desktop takes a window's icon from its .desktop file)
+    s = s.replaceFirst('  g_autoptr(FlDartProject) project', '''
+  g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
+  if (exe != nullptr) {
+    g_autofree gchar* exe_dir = g_path_get_dirname(exe);
+    g_autofree gchar* icon = g_build_filename(
+        exe_dir, "data", "flutter_assets", "assets", "pagurus", "icon.png", nullptr);
+    gtk_window_set_icon_from_file(window, icon, nullptr);
+  }
+
+  g_autoptr(FlDartProject) project''');
+  }
   f.writeAsStringSync(s);
 }
 
