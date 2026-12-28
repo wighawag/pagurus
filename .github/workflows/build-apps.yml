@@ -128,7 +128,10 @@ jobs:
         shell: bash
         working-directory: ${{ inputs.directory }}
         env: {CLI: '${{ inputs.cli }}'}
-        run: npx --yes "$CLI" build ${{ matrix.platform }}
+        run: |
+          # (in a folder of its own: whatever the project depends on stays out of it)
+          npm install --silent --no-audit --no-fund --prefix "$RUNNER_TEMP/pagurus" "$CLI"
+          "$RUNNER_TEMP/pagurus/node_modules/.bin/pagurus" build ${{ matrix.platform }}
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}
