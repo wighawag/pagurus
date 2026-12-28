@@ -116,20 +116,28 @@ class WebApp {
   String derivedId(String name) {
     String word(String s) {
       final w = s.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
-      // (a trailing underscore: Dart and Java words such as `in` or `new` are no names)
-      return w.isEmpty ? 'app' : (RegExp('^[a-z]').hasMatch(w) ? w : 'a$w');
+      if (w.isEmpty) return 'app';
+      return RegExp('^[a-z]').hasMatch(w) ? w : 'a$w';
     }
 
     final host = website?.host;
     final words = host == null ? ['dev', 'pagurus', word(name)] : host.split('.').reversed.map(word).toList();
-    if (_reserved.contains(words.last)) words.last = '${words.last}_app';
-    return words.join('.');
+    // The last word names the Dart package too, where many words are taken (by
+    // the language, and by every package the app uses). In the others only
+    // Java's own are.
+    final last = words.removeLast();
+    return [
+      for (final w in words) _javaKeywords.contains(w) ? '${w}_' : w,
+      last == 'app' ? 'web_app' : (last.endsWith('_app') ? last : '${last}_app'),
+    ].join('.');
   }
 
-  static const _reserved = {
-    'assert', 'break', 'case', 'catch', 'class', 'const', 'continue', 'default', 'do', 'else', 'enum', 'extends', //
-    'false', 'final', 'finally', 'for', 'if', 'in', 'is', 'new', 'null', 'rethrow', 'return', 'super', 'switch',
-    'this', 'throw', 'true', 'try', 'var', 'void', 'while', 'with', 'test', 'flutter', 'dart',
+  static const _javaKeywords = {
+    'abstract', 'assert', 'boolean', 'break', 'byte', 'case', 'catch', 'char', 'class', 'const', 'continue', //
+    'default', 'do', 'double', 'else', 'enum', 'extends', 'false', 'final', 'finally', 'float', 'for', 'goto', 'if',
+    'implements', 'import', 'in', 'instanceof', 'int', 'interface', 'is', 'long', 'native', 'new', 'null', 'package',
+    'private', 'protected', 'public', 'return', 'short', 'static', 'strictfp', 'super', 'switch', 'synchronized', 'this',
+    'throw', 'throws', 'transient', 'true', 'try', 'void', 'volatile', 'while',
   };
 
   /// The manifest's largest PNG for [purpose] (`any` or `maskable`), or null.
@@ -138,8 +146,9 @@ class WebApp {
     if (build == null) return null;
     String? best;
     var bestSize = 0;
-    for (final icon in (_manifest['icons'] as List?)?.whereType<Map>() ?? const <Map>[]) {
-      final purposes = (icon['purpose'] as String? ?? 'any').split(' ');
+    final icons = _manifest['icons'];
+    for (final icon in icons is List ? icons.whereType<Map>() : const <Map>[]) {
+      final purposes = (_text(icon['purpose']) ?? 'any').split(' ');
       final src = _text(icon['src']);
       if (src == null || !purposes.contains(purpose)) continue;
       final file = _inside(build, _manifestDir, src);

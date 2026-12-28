@@ -124,6 +124,11 @@ void _writePubspec(PagurusConfig cfg, String work, String home, List<ModuleDecl>
     'dependencies:',
     for (final d in deps) '  $d',
     '',
+    // a module names the pagurus it was written beside; the app has one contract
+    'dependency_overrides:',
+    '  pagurus_module:',
+    '    path: ${jsonEncode(p.join(home, 'packages', 'pagurus_module'))}',
+    '',
     'flutter:',
     '  assets:',
     '    - assets/pagurus/',
@@ -230,7 +235,7 @@ void _patchAndroid(PagurusConfig cfg, String work) {
         '    <uses-permission android:name="android.permission.INTERNET"/>\n'
         '    <application\n        android:usesCleartextTraffic="true"',
   );
-  m = m.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="${_xml(cfg.name)}"');
+  m = m.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="${RegExp('^[@?]').hasMatch(cfg.name) ? r'\' : ''}${_xml(cfg.name)}"');
   if (cfg.androidAppLinks.isNotEmpty) {
     // One instance, brought back with the link: a second one would find the
     // page's port taken and have none of the first one's state.

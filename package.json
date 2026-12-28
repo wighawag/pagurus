@@ -20,6 +20,10 @@
 		"packages/pagurus_module/pubspec.yaml",
 		"packages/pagurus-client/index.js"
 	],
+	"os": [
+		"linux",
+		"darwin"
+	],
 	"engines": {
 		"node": ">=22"
 	},

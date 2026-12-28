@@ -19,9 +19,9 @@ npx @pagurus/cli doctor
 
 It needs Flutter >= 3.38, plus the Android SDK and NDK for Android, or GTK 3 and the WebKitGTK 4.1 dev package for Linux. With `nix-shell` and no Flutter on PATH, it gets all of that by itself. From a checkout of this repository, `<pagurus>/bin/pagurus` is the same command.
 
-The name, icon and colour come from the web app: its web manifest, or `src/web-config.json` in the SvelteKit templates. The build folder (`build`, `dist` or `out`) and the fallback page (`200.html`, `404.html`, else `index.html`) are detected. There is no service worker in the app, and no change to make for that: its script is refused.
+The name, icon and colour come from the web app: its web manifest, or `src/web-config.json` in the SvelteKit templates. The build folder (`build`, `dist` or `out`) and the fallback page (`200.html`, `404.html`, else `index.html`) are detected. The apps go to `dist/` (`dist-app/` when that is the web build itself). There is no service worker in the app, and no change to make for that: its script is refused.
 
-**Before you release, choose the app id**: `"appId": "com.yourdomain.game"` in `src/web-config.json`, or `"id"` in `pagurus.json`. It can never change afterwards. Until then a derived one lets you try the app, and a build signed for release refuses it.
+**Before you release, choose the app id**: `"appId": "com.example.game"` in `src/web-config.json`, or `"id"` in `pagurus.json`, with a domain of yours. It can never change afterwards. Until then a derived one lets you try the app, and a build signed for release refuses it.
 
 A `pagurus.json` beside the web app says anything else (schema: `schema/pagurus.schema.json`), such as native modules, release signing or the version:
 

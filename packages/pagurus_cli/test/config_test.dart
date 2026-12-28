@@ -49,7 +49,7 @@ void main() {
       expect(cfg.fallback, '404.html');
       expect(p.basename(cfg.icon!), 'big.png');
       expect(p.basename(cfg.maskableIcon!), 'mask.png');
-      expect(cfg.id, 'org.my_game');
+      expect(cfg.id, 'org.my_game_app');
       expect(cfg.idWasDerived, isTrue);
       expect(cfg.androidAppLinks, isEmpty);
     }
@@ -59,8 +59,14 @@ void main() {
     file('dist/index.html', "<LINK href='/m.json' rel='manifest'>");
     file('dist/m.json', {'short_name': 'Tiny', 'background_color': '#abc'});
     final cfg = load();
-    expect([cfg.name, cfg.color, cfg.fallback, cfg.id, cfg.icon], ['Tiny', '#aabbcc', 'index.html', 'dev.pagurus.tiny', null]);
+    expect([cfg.name, cfg.color, cfg.fallback, cfg.id, cfg.icon], ['Tiny', '#aabbcc', 'index.html', 'dev.pagurus.tiny_app', null]);
     expect(cfg.outDir, p.join(dir, 'dist-app'));
+    file('pagurus.json', {'web': {'dir': 'dist'}});
+    expect(PagurusConfig.load('$dir/./pagurus.json').outDir, p.join(dir, 'dist-app'));
+    file('dist/m.json', {'name': 'Odd', 'icons': 'none'});
+    expect(load().icon, isNull);
+    file('dist/m.json', {'name': 'Odd', 'icons': [1, {'src': 2, 'purpose': 3}]});
+    expect(load().icon, isNull);
   });
 
   test('pagurus.json wins over what the web app says', () {
@@ -86,21 +92,21 @@ void main() {
     for (final url in ['https://localhost', 'http://my-game.org', 'https://my-game.org/sub/', 'https://my-game.org:8443', 'https://game.example', 'https://10.0.0.1', '']) {
       template(config: {'canonicalURL': url});
       expect(load().androidAppLinks, isEmpty, reason: url);
-      expect(load().id, 'dev.pagurus.my_game', reason: url);
+      expect(load().id, 'dev.pagurus.my_game_app', reason: url);
     }
   });
 
   test('a derived id is always a valid one', () {
     for (final (url, id) in [
-      ('https://2048.com', 'com.a2048'),
-      ('https://in.new', 'new.in_app'),
-      ('https://play.my-game.co.uk', 'uk.co.my_game.play'),
+      ('https://2048.com', 'com.a2048_app'),
+      ('https://in.new', 'new_.in_app'),
+      ('https://play.my-game.co.uk', 'uk.co.my_game.play_app'),
     ]) {
       template(config: {'canonicalURL': url});
       expect(load().id, id);
     }
     template(config: {'canonicalURL': '', 'name': '日本'});
-    expect(load().id, 'dev.pagurus.app');
+    expect(load().id, 'dev.pagurus.web_app');
   });
 
   test('a release needs an id somebody chose', () {
@@ -108,8 +114,11 @@ void main() {
     template();
     file('pagurus.json', {'android': signing});
     expect(load, throwsA(isA<ConfigError>().having((e) => e.message, 'message', contains('"appId"'))));
-    template(config: {'appId': 'com.example.game'});
-    expect(load, throwsA(isA<ConfigError>()));
+    // those of the documentation, and the one a trial build prints
+    for (final id in ['com.example.game', 'org.example', 'dev.pagurus.my_game_app']) {
+      template(config: {'appId': id});
+      expect(load, throwsA(isA<ConfigError>()), reason: id);
+    }
     template(config: {'appId': 'org.my_game.app'});
     expect(load().id, 'org.my_game.app');
   });

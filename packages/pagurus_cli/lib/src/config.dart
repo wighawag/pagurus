@@ -109,7 +109,7 @@ class PagurusConfig {
   final String? icon;
   final String? maskableIcon;
 
-  /// `#rrggbb`, behind the icon and the page while it starts.
+  /// `#rrggbb`, behind the icon and on the launch screen.
   final String? color;
 
   /// The file answered for an unknown path without a file extension (an SPA
@@ -160,7 +160,7 @@ class PagurusConfig {
 
   /// [optional]: the file may be missing, and everything is then detected.
   static PagurusConfig load(String file, {bool optional = false}) {
-    final dir = p.dirname(p.absolute(file));
+    final dir = p.dirname(p.normalize(p.absolute(file)));
     final raw = _read(file, optional: optional);
     T need<T>(Map<String, Object?> m, String key, String where) {
       final v = m[key];
@@ -211,9 +211,9 @@ class PagurusConfig {
     final signing = android['signing'] as Map<String, Object?>?;
     // A release is what users install: its id can never change after, since the
     // system would take the next version for another app.
-    if (signing != null && (chosenId == null || RegExp(r'(^|\.)example\.').hasMatch('$id.'))) {
+    if (signing != null && (chosenId == null || RegExp(r'(^|\.)example\.|^dev\.pagurus\.').hasMatch('$id.'))) {
       throw ConfigError('android.signing is set, so this is a release, and ${chosenId == null ? 'nobody chose its app id' : 'its app id "$id" is an example'}. '
-          'Choose the id it will keep for good, a domain of yours turned round: "appId": "com.yourdomain.game" in '
+          'Choose the id it will keep for good, a domain of yours turned round: "appId": "com.example.game" in '
           '${p.join(app.root, 'src', 'web-config.json')}, or "id" in $file');
     }
     // The page a sign-in comes back to (@etherplay/connect), when the build has it.
@@ -236,7 +236,7 @@ class PagurusConfig {
           throw ConfigError('$file: android.appLinks: "$link" must be an exact https address: no port, query, fragment or wildcard, and only letters, digits and . _ ~ - / in the path'),
     ];
     return PagurusConfig(
-      file: p.absolute(file),
+      file: p.normalize(p.absolute(file)),
       id: id,
       name: name,
       version: raw['version'] as String? ?? '0.1.0+1',
