@@ -1,6 +1,6 @@
 {
 	"name": "@pagurus/client",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "For a web app packaged by pagurus: detect the shell and reach its native modules.",
 	"license": "MIT",
 	"type": "module",
