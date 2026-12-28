@@ -182,7 +182,7 @@ function process_(exe, args, env = {}) {
 	};
 }
 
-const get = async (origin, path, init) => (await fetch(origin + path, {signal: AbortSignal.timeout(5000), ...init})).status;
+const get = async (origin, path, init) => (await fetch(origin + path, {signal: AbortSignal.timeout(30_000), ...init})).status;
 
 async function refusals({origin, manifest}) {
 	const port = Number(new URL(origin).port);

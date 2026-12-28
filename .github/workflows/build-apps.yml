@@ -1,0 +1,141 @@
+name: build apps
+
+# For a project that uses pagurus: builds its apps on GitHub's machines, so that
+# its owner needs no Mac and no Windows. In the project,
+# .github/workflows/apps.yml:
+#
+#   on: workflow_dispatch
+#   jobs:
+#     apps:
+#       uses: wighawag/pagurus/.github/workflows/build-apps.yml@main
+#       with:
+#         platforms: ios macos windows
+#         web-build: pnpm install --frozen-lockfile && pnpm build
+#         web-dir: build
+#
+# The apps are artifacts of the run (whoever can see the repository can download
+# them). None is signed for a store. In a private repository the minutes count,
+# and a Mac's cost ten times Linux's: the web build is made once, on Linux.
+on:
+  workflow_call:
+    inputs:
+      platforms:
+        description: Which ones, separated by spaces (ios macos windows linux android)
+        type: string
+        default: ios macos windows
+      directory:
+        description: Where pagurus runs, in the repository (where pagurus.json is, if there is one)
+        type: string
+        default: .
+      web-build:
+        description: The command that builds the web app, run in `directory`. Empty when the build is in the repository
+        type: string
+        default: ''
+      web-dir:
+        description: The folder `web-build` makes, in `directory`
+        type: string
+        default: build
+      node-version:
+        type: string
+        default: '24'
+      rust:
+        description: Whether a module has Rust code (evm_chain)
+        type: boolean
+        default: false
+      cli:
+        description: The pagurus to use
+        type: string
+        default: '@pagurus/cli@0.2.0'
+      flutter:
+        type: string
+        default: 3.50.1
+      retention-days:
+        type: number
+        default: 7
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      builds: ${{ steps.plan.outputs.builds }}
+    steps:
+      - id: plan
+        env: {PLATFORMS: '${{ inputs.platforms }}'}
+        run: |
+          node -e '
+            const on = {ios: "macos-15", macos: "macos-15", windows: "windows-2025", linux: "ubuntu-24.04", android: "ubuntu-24.04"};
+            const wanted = process.env.PLATFORMS.split(/[\s,]+/).filter(Boolean);
+            const unknown = wanted.filter((p) => !Object.hasOwn(on, p));
+            if (unknown.length || !wanted.length) throw new Error(`platforms: ${unknown.join(" ") || "none"}; known: ${Object.keys(on).join(" ")}`);
+            console.log("builds=" + JSON.stringify(wanted.map((platform) => ({platform, runner: on[platform]}))));
+          ' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: inputs.web-build != ''
+      - uses: actions/setup-node@v7
+        if: inputs.web-build != ''
+        with: {node-version: '${{ inputs.node-version }}'}
+      - name: Build the web app
+        if: inputs.web-build != ''
+        working-directory: ${{ inputs.directory }}
+        env: {WEB_BUILD: '${{ inputs.web-build }}'}
+        run: |
+          corepack enable || true
+          bash -eo pipefail -c "$WEB_BUILD"
+      - uses: actions/upload-artifact@v7
+        if: inputs.web-build != ''
+        with:
+          name: web-build
+          path: ${{ inputs.directory }}/${{ inputs.web-dir }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  app:
+    needs: web
+    name: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.web.outputs.builds) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        if: inputs.web-build != ''
+        with:
+          name: web-build
+          path: ${{ inputs.directory }}/${{ inputs.web-dir }}
+      - uses: wighawag/pagurus/.github/actions/flutter@main
+        with: {version: '${{ inputs.flutter }}'}
+      - if: runner.os == 'macOS'
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app
+      - if: matrix.platform == 'linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy clang cmake ninja-build pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+      - if: inputs.rust
+        shell: bash
+        run: |
+          case "${{ matrix.platform }}" in
+            ios) rustup target add aarch64-apple-ios ;;
+            macos) rustup target add aarch64-apple-darwin x86_64-apple-darwin ;;
+            android) rustup target add aarch64-linux-android ;;
+          esac
+      - name: Build the app
+        shell: bash
+        working-directory: ${{ inputs.directory }}
+        env: {CLI: '${{ inputs.cli }}'}
+        run: npx --yes "$CLI" build ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}
+          path: |
+            ${{ inputs.directory }}/dist*/*.ipa
+            ${{ inputs.directory }}/dist*/*.zip
+            ${{ inputs.directory }}/dist*/*.apk
+            ${{ inputs.directory }}/dist*/*.tar.gz
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}

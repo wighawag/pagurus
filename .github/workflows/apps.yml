@@ -51,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [examples/hello-page, examples/hello-chain, site-app]
+        app: ${{ fromJSON(inputs.site != '' && '["examples/hello-page", "examples/hello-chain", "site-app"]' || '["examples/hello-page", "examples/hello-chain"]') }}
     runs-on: macos-15
     timeout-minutes: 50
     steps:

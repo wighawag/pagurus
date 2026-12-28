@@ -77,7 +77,7 @@ The oldest macOS and iOS an app runs on are those of the Flutter that builds it 
 
 "End to end" is `e2e/run.mjs`: it packages a web build, starts the app, and checks that the page loaded, that its storage survives a restart, and that the shell refuses what ADR 0004 says. `.github/workflows/apps.yml` runs it on GitHub's machines, for macOS, iOS and Windows.
 
-- **Each desktop builds its own**, and iOS needs a Mac. Without one, GitHub's machines can do it, free for a public repository: `.github/workflows/apps.yml` has the steps.
+- **Each desktop builds its own**, and iOS needs a Mac. Without one, GitHub's machines can do it, free for a public repository: `.github/workflows/build-apps.yml` is a workflow for your project to use, and starts with the few lines it takes.
 - **iOS suspends an app** some seconds after it leaves the screen, and may take its sockets. The page stays as it was, and the shell and the chain module listen again on the same port when the app comes back. A WebSocket the page had open may be closed: open it again. If iOS ended the page's process meanwhile, the page is loaded again at the address it was at, so what it had not stored is lost.
 - **The app id on Apple systems** has `-` where the id has `_` (`com.example.my_game` is `com.example.my-game`): Apple allows no underscore.
 - **Windows** needs the WebView2 runtime, which Windows 11 has. The C++ runtime is in the app's folder.
