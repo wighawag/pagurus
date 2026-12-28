@@ -6,11 +6,14 @@ import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'apple.dart';
 import 'config.dart';
+import 'patch.dart';
 import 'proc.dart';
+import 'windows.dart';
 
 /// The version of the npm package @pagurus/cli (package.json at the root).
-const toolVersion = '0.1.0';
+const toolVersion = '0.2.0';
 
 /// The repository pagurus runs from (its runtime, module SDK, JS client and
 /// first-party modules are referenced from here by path until they are
@@ -22,6 +25,15 @@ String pagurusHome() {
   var script = Platform.script.toFilePath();
   return p.normalize(p.join(p.dirname(script), '..', '..', '..'));
 }
+
+/// Whether this machine can build for [platform]: Apple's need a Mac, and the
+/// other desktops themselves.
+bool canBuild(String platform) => switch (platform) {
+      'macos' || 'ios' => Platform.isMacOS,
+      'windows' => Platform.isWindows,
+      'linux' => Platform.isLinux,
+      _ => true,
+    };
 
 class ResolvedModule {
   ResolvedModule(this.decl, this.root, this.meta);
@@ -39,18 +51,25 @@ class ResolvedModule {
 Future<String> generate(PagurusConfig cfg, String platform, {required void Function(String) log}) async {
   final home = pagurusHome();
   final work = p.join(cfg.dir, '.pagurus', 'app');
+  final platforms = [
+    for (final one in cfg.platforms)
+      if (one == platform || canBuild(one)) one,
+  ];
   final stamp = sha256
       .convert(utf8.encode(jsonEncode({
         'tool': toolVersion,
         // (a checkout changes without its version: what patches the project is part of it)
-        'generator': sha256.convert(File(p.join(home, 'packages', 'pagurus_cli', 'lib', 'src', 'generate.dart')).readAsBytesSync()).toString(),
+        'generator': [
+          for (final f in ['generate.dart', 'apple.dart', 'windows.dart', 'icons.dart', 'patch.dart'])
+            sha256.convert(File(p.join(home, 'packages', 'pagurus_cli', 'lib', 'src', f)).readAsBytesSync()).toString(),
+        ],
         'icons': [
           for (final i in [cfg.icon, cfg.maskableIcon]) i == null ? null : sha256.convert(File(i).readAsBytesSync()).toString(),
         ],
         'color': cfg.color,
         'id': cfg.id,
         'name': cfg.name,
-        'platforms': cfg.platforms,
+        'platforms': platforms,
         'minSdk': cfg.androidMinSdk,
         'abis': cfg.androidAbis,
         'appLinks': cfg.androidAppLinks.map((l) => '$l').toList(),
@@ -60,8 +79,8 @@ Future<String> generate(PagurusConfig cfg, String platform, {required void Funct
       })))
       .toString();
   final stampFile = File(p.join(work, '.pagurus-stamp'));
-  if (!stampFile.existsSync() || stampFile.readAsStringSync() != stamp) {
-    log('creating the Flutter project (${cfg.platforms.join(', ')})');
+  if (!stampFile.existsSync() || stampFile.readAsStringSync() != stamp || !Directory(p.join(work, platform)).existsSync()) {
+    log('creating the Flutter project (${platforms.join(', ')})');
     final dir = Directory(work);
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     dir.parent.createSync(recursive: true);
@@ -69,15 +88,31 @@ Future<String> generate(PagurusConfig cfg, String platform, {required void Funct
       'create',
       '--org', cfg.org,
       '--project-name', cfg.projectName,
-      '--platforms', cfg.platforms.join(','),
+      '--platforms', platforms.join(','),
       '--empty',
       '--no-pub',
       work,
     ]);
+    if (Platform.isWindows) normalizeLineEndings(work);
     final test = Directory(p.join(work, 'test'));
     if (test.existsSync()) test.deleteSync(recursive: true);
-    if (cfg.platforms.contains('android')) _patchAndroid(cfg, work);
-    if (cfg.platforms.contains('linux')) _patchLinux(cfg, work);
+    const patches = {
+      'android': _patchAndroid,
+      'linux': _patchLinux,
+      'ios': patchIos,
+      'macos': patchMacos,
+      'windows': patchWindows,
+    };
+    for (final one in platforms) {
+      try {
+        patches[one]!(cfg, work);
+      } catch (e) {
+        if (one == platform) rethrow;
+        // not this build's concern: made again, and refused, when it is asked for
+        log('$one is left out for now: $e');
+        Directory(p.join(work, one)).deleteSync(recursive: true);
+      }
+    }
     File(p.join(cfg.dir, '.pagurus', '.gitignore')).writeAsStringSync('*\n');
     stampFile.writeAsStringSync(stamp);
   }
@@ -98,12 +133,18 @@ Future<String> generate(PagurusConfig cfg, String platform, {required void Funct
     await run('flutter', ['pub', 'get'], cwd: work, quiet: true);
   }
 
+  final webView = platform == 'windows' ? fixedWebView(work) : null;
+  if (webView != null) {
+    _writePubspec(cfg, work, home, modules, webView: webView);
+    await run('flutter', ['pub', 'get'], cwd: work, quiet: true);
+  }
+
   await _writeAssets(cfg, platform, work, home, kept, log: log);
   _writeMain(work, kept);
   return work;
 }
 
-void _writePubspec(PagurusConfig cfg, String work, String home, List<ModuleDecl> modules) {
+void _writePubspec(PagurusConfig cfg, String work, String home, List<ModuleDecl> modules, {String? webView}) {
   final deps = <String>[
     'flutter:',
     '  sdk: flutter',
@@ -128,6 +169,7 @@ void _writePubspec(PagurusConfig cfg, String work, String home, List<ModuleDecl>
     'dependency_overrides:',
     '  pagurus_module:',
     '    path: ${jsonEncode(p.join(home, 'packages', 'pagurus_module'))}',
+    if (webView != null) ...['  webview_all_windows:', '    path: ${jsonEncode(webView)}'],
     '',
     'flutter:',
     '  assets:',
@@ -200,6 +242,8 @@ Future<void> _writeAssets(PagurusConfig cfg, String platform, String work, Strin
     'fallback': cfg.fallback,
     'startPath': cfg.startPath,
     'webviewDebug': cfg.webviewDebug,
+    // (Linux and Android have it in their own project files, for the start only)
+    if (const ['ios', 'macos', 'windows'].contains(platform)) 'color': cfg.color,
     'appLinks': [if (platform == 'android') ...cfg.androidAppLinks.map((l) => '$l')],
     'modules': {
       for (final m in modules) m.decl.id: {'package': m.decl.package, 'config': m.decl.config},

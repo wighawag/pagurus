@@ -4,7 +4,7 @@ Package any built web app as a desktop and mobile app: a Flutter shell shows the
 
 Like the hermit crab it is named after, the web app stays soft and moves into a native shell, and can move to a bigger one later.
 
-Status: v1, Linux and Android. Decisions are in `docs/adr/`.
+Status: v1 on Linux and Android; builds and runs on macOS, Windows and the iOS simulator, not yet tried on an iPhone (the table below). Decisions are in `docs/adr/`.
 
 ## Use it
 
@@ -13,11 +13,14 @@ Build your web app, then, where it is (or in the repository that has it in `web/
 ```sh
 npx @pagurus/cli build android    # dist/<name>-<version>.apk (debug-signed, sideload)
 npx @pagurus/cli build linux      # dist/<name>-linux-x64/ and a tarball
-npx @pagurus/cli run linux|android
+npx @pagurus/cli build macos      # dist/<name>.app and a zip (on a Mac)
+npx @pagurus/cli build ios        # dist/<name>-<version>-unsigned.ipa (on a Mac); --simulator for the simulator
+npx @pagurus/cli build windows    # dist/<name>-windows-x64/ and a zip (on Windows)
+npx @pagurus/cli run <platform>
 npx @pagurus/cli doctor
 ```
 
-It needs Flutter >= 3.38, plus the Android SDK and NDK for Android, or GTK 3 and the WebKitGTK 4.1 dev package for Linux. With `nix-shell` and no Flutter on PATH, it gets all of that by itself. From a checkout of this repository, `<pagurus>/bin/pagurus` is the same command.
+It needs Flutter >= 3.38, plus the Android SDK and NDK for Android, GTK 3 and the WebKitGTK 4.1 dev package for Linux, Xcode for macOS and iOS, or Visual Studio with the C++ desktop workload for Windows. With `nix-shell` and no Flutter on PATH, it gets what Linux and Android need by itself. From a checkout of this repository, `<pagurus>/bin/pagurus` is the same command.
 
 The name, icon and colour come from the web app: its web manifest, or `src/web-config.json` in the SvelteKit templates. The build folder (`build`, `dist` or `out`) and the fallback page (`200.html`, `404.html`, else `index.html`) are detected. The apps go to `dist/` (`dist-app/` when that is the web build itself). There is no service worker in the app, and no change to make for that: its script is refused.
 
@@ -39,7 +42,7 @@ A `pagurus.json` beside the web app says anything else (schema: `schema/pagurus.
 }
 ```
 
-Modules with Rust code need Rust too, with `rustup target add aarch64-linux-android` for Android.
+Modules with Rust code need Rust too, with `rustup target add` of `aarch64-linux-android` for Android, `aarch64-apple-darwin x86_64-apple-darwin` for macOS, `aarch64-apple-ios` for an iPhone, and `aarch64-apple-ios-sim x86_64-apple-ios` for the simulator.
 
 In the page, find the shell and its modules with `@pagurus/client` (`packages/pagurus-client`, also served by the shell at `/__pagurus/client.js`):
 
@@ -56,9 +59,29 @@ if (shell()) {
 
 ### Sign in through the user's browser
 
-A WebView has none of the user's wallet extensions or sessions. `systemBrowser()` of `@pagurus/client` opens a page in the user's own browser and passes back what a page of the app's origin, open there, POSTs to `/__pagurus/return`. `@etherplay/connect` takes it as `createConnection({systemBrowser: systemBrowser(), signingOrigin: '<the website>'})`, which gives the app the website's accounts if the wallet host's entry for the website names the app's origin. `examples/hello-sign-in/` is a complete example with an end to end test. The test covers Linux.
+A WebView has none of the user's wallet extensions or sessions. `systemBrowser()` of `@pagurus/client` opens a page in the user's own browser and passes back what a page of the app's origin, open there, POSTs to `/__pagurus/return`. `@etherplay/connect` takes it as `createConnection({systemBrowser: systemBrowser(), signingOrigin: '<the website>'})`, which gives the app the website's accounts if the wallet host's entry for the website names the app's origin. `examples/hello-sign-in/` is a complete example with an end to end test. The test covers Linux. On iOS, macOS and Windows signing in is not tried: the answer can only come back over loopback there (there are no app links yet), and iOS stops answering soon after the browser opens.
 
 On Android the answer comes back through an address of the website that opens the app: its `_etherplay_accounts.html`, found by itself when the build has that file and `canonicalURL` is a public website, or named in `android.appLinks`. The website must serve the `dist/assetlinks.json` the build wrote, as `/.well-known/assetlinks.json`. The system then opens the app with the answer, also when it was frozen (a little over a minute after the browser opens, on a Pixel 8a) or killed meanwhile, and the app asks as the website, so the wallet host needs no entry for it. Without it the answer comes back over loopback, which waits until the user returns to a frozen app and is lost with a killed one. Tried by hand on Android 17 with Firefox and Chrome, a Google sign-in included, and with the sign-in link copied to a browser that is not the default one.
+
+## Platforms
+
+| | WebView | tested | native modules |
+| --- | --- | --- | --- |
+| Linux | WebKitGTK 4.1 | end to end | chain, LLM |
+| Android 8+ | the system WebView | by hand, on a Pixel 8a | chain, LLM |
+| macOS | WKWebView | end to end, macOS 15 (Apple silicon) | chain works; LLM not available |
+| Windows 10 1809+ | WebView2 | end to end, Windows Server 2025 (x64) | chain works; LLM not available |
+| iOS | WKWebView | end to end in the simulator, iOS 26.2; for an iPhone it builds, and is not tried | chain works in the simulator; LLM not available |
+
+The oldest macOS and iOS an app runs on are those of the Flutter that builds it (macOS 12 and iOS 15 with Flutter 3.50.1, the only version tried for the three new platforms).
+
+"End to end" is `e2e/run.mjs`: it packages a web build, starts the app, and checks that the page loaded, that its storage survives a restart, and that the shell refuses what ADR 0004 says. `.github/workflows/apps.yml` runs it on GitHub's machines, for macOS, iOS and Windows.
+
+- **Each desktop builds its own**, and iOS needs a Mac. Without one, GitHub's machines can do it, free for a public repository: `.github/workflows/apps.yml` has the steps.
+- **iOS suspends an app** some seconds after it leaves the screen, and may take its sockets. The page stays as it was, and the shell and the chain module listen again on the same port when the app comes back. A WebSocket the page had open may be closed: open it again. If iOS ended the page's process meanwhile, the page is loaded again at the address it was at, so what it had not stored is lost.
+- **The app id on Apple systems** has `-` where the id has `_` (`com.example.my_game` is `com.example.my-game`): Apple allows no underscore.
+- **Windows** needs the WebView2 runtime, which Windows 11 has. The C++ runtime is in the app's folder.
+- **Nothing is signed for macOS, Windows or iOS yet**: a downloaded app gets a warning, and an iPhone installs none. `docs/publishing.md` says what signing needs.
 
 ## How it works
 
@@ -78,11 +101,14 @@ On Android the answer comes back through an address of the website that opens th
 | `packages/pagurus-client` | the page's JS client (npm package, no dependencies) |
 | `modules/evm_chain` | the native EVM chain module (Rust node from conquest spike 11) |
 | `modules/llm_litertlm` | the on-device LLM module (LiteRT-LM, OpenAI-compatible endpoint, page-driven model loading) |
+| `examples/hello-page` | the smallest sample: a page, its name, icon and colour |
 | `examples/hello-chain` | a sample web app using the chain |
 | `examples/hello-llm` | a sample web app loading a model and asking it a question |
 | `examples/hello-sign-in` | a sample web app signing in through the user's browser |
+| `e2e` | the end to end test of a packaged app |
 | `schema/pagurus.schema.json` | the config schema |
 | `docs/adr/` | the decisions |
+| `docs/publishing.md` | what the stores and signing need: accounts, costs, rules |
 | `docs/conquest.md` | what conquest needs to adopt pagurus |
 
 ## Writing a module

@@ -1,7 +1,7 @@
 {
   "id": "evm-chain",
   "description": "A native EVM chain (revm, incremental SQLite storage) as JSON-RPC over a loopback WebSocket or HTTP.",
-  "platforms": ["linux", "android", "macos", "windows"],
+  "platforms": ["linux", "android", "macos", "windows", "ios"],
   "endpoints": ["ws", "rpc"],
   "configSchema": {
     "type": "object",

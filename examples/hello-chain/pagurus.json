@@ -6,7 +6,6 @@
 	"web": {
 		"dir": "web"
 	},
-	"platforms": ["linux", "android"],
 	"modules": {
 		"chain": {
 			"package": "pagurus_evm_chain",

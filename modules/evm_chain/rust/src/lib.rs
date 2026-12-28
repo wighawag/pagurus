@@ -59,6 +59,19 @@ pub extern "C" fn evmnode_start(config: *const c_char) -> i32 {
     }
 }
 
+/// The app came back: listen again if the system took the socket meanwhile.
+/// Returns 0, or -1 (then `evmnode_last_error`).
+#[no_mangle]
+pub extern "C" fn evmnode_resume() -> i32 {
+    match RUNNING.lock().unwrap().as_mut().map(|r| r.ensure_listening()) {
+        Some(Err(e)) => {
+            set_error(e);
+            -1
+        }
+        _ => 0,
+    }
+}
+
 /// Stop the server and close the world (its database is closed cleanly).
 #[no_mangle]
 pub extern "C" fn evmnode_stop() {

@@ -62,6 +62,16 @@ void main() {
     return [for (final m in got) (m as Map)['message']];
   }
 
+  test('listens again when the system took the socket away, and only then', () async {
+    final first = server.listener;
+    await server.ensureListening();
+    expect(server.listener, same(first));
+    await first!.close(force: true);
+    await expectLater(send('GET', '/__pagurus/client.js'), throwsA(isA<SocketException>()));
+    await Future.wait([server.ensureListening(), server.ensureListening()]);
+    expect((await send('GET', '/__pagurus/client.js')).$1, 200);
+  });
+
   test('serves nothing outside the web build', () async {
     final secret = File('${web.path}-secret.txt')..writeAsStringSync('private');
     addTearDown(secret.deleteSync);

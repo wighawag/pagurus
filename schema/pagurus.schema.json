@@ -7,7 +7,7 @@
 	"properties": {
 		"$schema": { "type": "string" },
 		"id": {
-			"description": "Reverse-domain id of lower-case words; also the Android application id. The last word is the Flutter project name. Default: `appId` of src/web-config.json, else one derived from the website or the name, which a release (android.signing) refuses.",
+			"description": "Reverse-domain id of lower-case words; also the Android application id, and the bundle id on iOS and macOS with `-` for `_`. The last word is the Flutter project name. Default: `appId` of src/web-config.json, else one derived from the website or the name, which a release (android.signing) refuses.",
 			"type": "string",
 			"pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
 		},
@@ -33,8 +33,8 @@
 		},
 		"platforms": {
 			"type": "array",
-			"items": { "enum": ["linux", "android"] },
-			"default": ["linux", "android"]
+			"items": { "enum": ["linux", "android", "macos", "ios", "windows"] },
+			"default": ["linux", "android", "macos", "ios", "windows"]
 		},
 		"modules": {
 			"description": "Native modules, by instance id (the name the page finds them under in the manifest).",

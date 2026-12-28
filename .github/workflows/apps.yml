@@ -1,0 +1,99 @@
+name: apps
+
+# Builds an example as an app AND runs it (e2e/run.mjs), on the systems a
+# contributor may not have. Heavy, so by hand only. Standard runners, free for a
+# public repository. The screenshots are kept 7 days, and anyone can see them.
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Which ones, separated by spaces
+        default: macos ios windows
+      site:
+        description: A published SvelteKit website to test as an app too (its screenshots are public here)
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER: 3.50.1
+  SITE: ${{ inputs.site }}
+  XCODE: /Applications/Xcode_26.3.app
+
+jobs:
+  macos:
+    if: contains(inputs.platforms, 'macos')
+    concurrency: {group: 'apps-macos-${{ github.ref }}', cancel-in-progress: true}
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/flutter
+        with: {version: '${{ env.FLUTTER }}'}
+      - run: sudo xcode-select -s "$XCODE"
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: node e2e/run.mjs macos --shots shots
+      - run: node e2e/run.mjs macos examples/hello-chain --shots shots
+        if: success() || failure()
+      - name: the website, as an app
+        if: env.SITE != '' && (success() || failure())
+        shell: bash
+        run: |
+          node e2e/site.mjs "$SITE" site-app
+          node e2e/run.mjs macos site-app --shots shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: macos, path: shots, if-no-files-found: ignore, retention-days: 7}
+
+  ios:
+    if: contains(inputs.platforms, 'ios')
+    concurrency: {group: 'apps-ios-${{ matrix.app }}-${{ github.ref }}', cancel-in-progress: true}
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [examples/hello-page, examples/hello-chain, site-app]
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/flutter
+        with: {version: '${{ env.FLUTTER }}'}
+      - run: sudo xcode-select -s "$XCODE"
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+      - run: node e2e/site.mjs "$SITE" site-app
+        if: matrix.app == 'site-app' && env.SITE != ''
+      - run: node e2e/run.mjs ios ${{ matrix.app }} --shots shots
+        if: matrix.app != 'site-app' || env.SITE != ''
+        env: {IOS_RUNTIME: iOS 26.2, KEEP_SOCKETS: "${{ matrix.app == 'site-app' && '1' || '' }}"}
+      # what a phone gets: only that it builds, there is no phone here
+      - run: ../../bin/pagurus build ios
+        if: matrix.app == 'examples/hello-chain' && (success() || failure())
+        working-directory: examples/hello-chain
+      - id: name
+        if: always()
+        run: echo "name=ios-$(basename ${{ matrix.app }})" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: '${{ steps.name.outputs.name }}', path: shots, if-no-files-found: ignore, retention-days: 7}
+
+  windows:
+    if: contains(inputs.platforms, 'windows')
+    concurrency: {group: 'apps-windows-${{ github.ref }}', cancel-in-progress: true}
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/flutter
+        with: {version: '${{ env.FLUTTER }}'}
+      - run: node e2e/run.mjs windows --shots shots
+      - run: node e2e/run.mjs windows examples/hello-chain --shots shots
+        if: success() || failure()
+      - name: the website, as an app
+        if: env.SITE != '' && (success() || failure())
+        shell: bash
+        run: |
+          node e2e/site.mjs "$SITE" site-app
+          node e2e/run.mjs windows site-app --shots shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: windows, path: shots, if-no-files-found: ignore, retention-days: 7}

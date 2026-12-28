@@ -1,0 +1,7 @@
+{
+	"$schema": "../../schema/pagurus.schema.json",
+	"id": "dev.pagurus.hello_page",
+	"web": {
+		"dir": "web"
+	}
+}

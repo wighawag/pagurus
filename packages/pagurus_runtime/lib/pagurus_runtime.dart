@@ -29,12 +29,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:webview_all_android/webview_all_android.dart' show AndroidWebViewController;
+import 'package:webview_all_windows/webview_all_windows.dart' show WindowsWebViewController;
+import 'package:webview_all_wkwebview/webview_all_wkwebview.dart' show WebKitWebViewController, WebKitWebViewControllerCreationParams;
 
 import 'src/page_server.dart';
 
 export 'package:pagurus_module/pagurus_module.dart';
 
-const pagurusVersion = '0.1.0';
+const pagurusVersion = '0.2.0';
 
 /// A module compiled into the app: its id (the key under `modules` in
 /// pagurus.json) and its package's factory.
@@ -80,6 +82,7 @@ class PagurusApp extends StatefulWidget {
 class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
   String _status = 'starting';
   String _title = 'pagurus';
+  Color _background = const Color(0xFF111111);
   WebViewController? _controller;
   PageServer? _server;
   final List<_Running> _modules = [];
@@ -102,7 +105,15 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
     final t0 = DateTime.now();
     try {
       final app = jsonDecode(await rootBundle.loadString('assets/pagurus/app.json')) as Map<String, Object?>;
-      setState(() => _title = app['name'] as String? ?? 'pagurus');
+      setState(() {
+        _title = app['name'] as String? ?? 'pagurus';
+        final color = app['color'] as String?;
+        if (color != null) _background = Color(0xFF000000 | int.parse(color.substring(1), radix: 16));
+      });
+      if (Platform.isIOS) {
+        // the status bar is over the background: its text has to be readable there
+        SystemChrome.setSystemUIOverlayStyle(_isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark);
+      }
       final support = (await getApplicationSupportDirectory()).path;
       final cache = (await getApplicationCacheDirectory()).path;
       final web = await _unpack(support, app['webVersion'] as String);
@@ -186,9 +197,40 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
         'pagurus_boot_ms': '$bootMs',
         if (appLinks.isNotEmpty) 'pagurus_app_link': appLinks.first.toString(),
       });
-      final c = WebViewController()
+      if (Platform.isWindows) {
+        // By default it is under the program's file name, which two apps can share.
+        await WindowsWebViewController.initializeEnvironment(userDataPath: ensureDir('$cache/WebView2'));
+      }
+      final apple = Platform.isIOS || Platform.isMacOS;
+      final c = (apple
+          // a video in the page plays there, as in the other WebViews, not full screen
+          ? WebViewController.fromPlatformCreationParams(WebKitWebViewControllerCreationParams(allowsInlineMediaPlayback: true))
+          : WebViewController())
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setOnConsoleMessage((m) => debugPrint('[page] ${m.message}'));
+      if (apple) {
+        // The page runs in a process of its own, which iOS ends to get memory
+        // back (from an app in the background above all). The view stays, white.
+        // Where the page was has to be known before: the view forgets it too.
+        var at = url;
+        await c.setNavigationDelegate(NavigationDelegate(
+          onUrlChange: (change) {
+            final to = change.url;
+            if (to != null && to.startsWith('${server.origin}/')) at = Uri.parse(to);
+          },
+          onWebResourceError: (e) {
+            if (e.errorType != WebResourceErrorType.webContentProcessTerminated) return;
+            _log('the page\'s process ended: loading it again');
+            // with what the shell gave it at the start, which it may have dropped
+            final again = at.replace(queryParameters: {...at.queryParametersAll, ...url.queryParametersAll});
+            unawaited(server.ensureListening().catchError((Object _) {}).then((_) => c.loadRequest(again)));
+          },
+        ));
+        if (app['webviewDebug'] == true) {
+          // not before iOS 16.4 and macOS 13.3
+          await (c.platform as WebKitWebViewController).setInspectable(true).catchError((Object _) {});
+        }
+      }
       await c.loadRequest(url);
       setState(() {
         _controller = c;
@@ -199,6 +241,8 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
       setState(() => _status = 'failed to start: $e');
     }
   }
+
+  bool get _isDark => _background.computeLuminance() < 0.4;
 
   /// The web build, unpacked once per version (a content hash the CLI wrote)
   /// into the app's support directory; older versions are removed.
@@ -217,7 +261,8 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
       }
       File('${dir.path}/.complete').writeAsStringSync(version);
       for (final old in root.listSync()) {
-        if (old is Directory && old.path != dir.path) {
+        // (by name: on Windows a listed path has other separators)
+        if (old is Directory && old.uri.pathSegments.lastWhere((s) => s.isNotEmpty) != version) {
           try {
             old.deleteSync(recursive: true);
           } catch (_) {}
@@ -254,6 +299,9 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
           unawaited(r.module?.pause());
         }
       case AppLifecycleState.resumed:
+        if (Platform.isIOS) {
+          unawaited(_server?.ensureListening().catchError((Object e) => _log('cannot listen again: $e')));
+        }
         for (final r in _modules) {
           unawaited(r.module?.resume());
         }
@@ -278,17 +326,17 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
     // until it loads
     return Title(
       title: _title,
-      color: const Color(0xFF111111),
+      color: _background,
       child: Directionality(
         textDirection: TextDirection.ltr,
         child: ColoredBox(
-          color: const Color(0xFF111111),
+          color: _background,
           child: SafeArea(
             child: c == null
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text(_status, style: const TextStyle(color: Color(0xFFDDDDDD), fontSize: 16)),
+                      child: Text(_status, style: TextStyle(color: _isDark ? const Color(0xFFDDDDDD) : const Color(0xFF222222), fontSize: 16)),
                     ),
                   )
                 : WebViewWidget(controller: c),

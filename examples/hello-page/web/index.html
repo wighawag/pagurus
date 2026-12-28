@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Hello & Page</title>
+		<link rel="manifest" href="./manifest.webmanifest" />
+		<style>
+			body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 24px; background: #0f4c5c; color: #fff; }
+			h1 { font-size: 24px; margin: 0 0 8px; }
+			strong { font-size: 40px; display: block; }
+		</style>
+	</head>
+	<body>
+		<h1>Hello from a web page</h1>
+		<p>Opened this many times, kept in the page's own storage:</p>
+		<strong id="count"></strong>
+		<p id="where"></p>
+		<script type="module">
+			const count = Number(localStorage.getItem('opened') ?? 0) + 1;
+			localStorage.setItem('opened', count);
+			document.getElementById('count').textContent = count;
+			const platform = new URLSearchParams(location.search).get('pagurus');
+			document.getElementById('where').textContent = platform ? `In the app, on ${platform}` : 'In a browser';
+		</script>
+	</body>
+</html>

@@ -83,7 +83,8 @@ abstract class PagurusModule {
   /// The app went to the background (mobile). Default: keep running.
   Future<void> pause() async {}
 
-  /// The app came back.
+  /// The app came back. On iOS the listening socket may be gone by then: a
+  /// module that serves checks its port here, and binds the same one again.
   Future<void> resume() async {}
 }
 

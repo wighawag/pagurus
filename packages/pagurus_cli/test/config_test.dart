@@ -96,6 +96,13 @@ void main() {
     }
   });
 
+  test('what a name and an id become on Apple systems and Windows', () {
+    file('dist/index.html', '');
+    file('pagurus.json', {'id': 'org.my_game.in_.the_app_', 'name': 'x'});
+    expect(load().appleId, 'org.my-game.in.the-app');
+    expect(cppWide('A "b" \\ é 🐚\n'), r'A \"b\" \\ \u00e9 \U0001f41a');
+  });
+
   test('a derived id is always a valid one', () {
     for (final (url, id) in [
       ('https://2048.com', 'com.a2048_app'),
@@ -139,5 +146,6 @@ void main() {
   test('the version is the npm package\'s', () {
     final root = p.normalize(p.join(Directory.current.path, '..', '..'));
     expect((jsonDecode(File(p.join(root, 'package.json')).readAsStringSync()) as Map)['version'], toolVersion);
+    expect(File(p.join(root, 'packages/pagurus_runtime/lib/pagurus_runtime.dart')).readAsStringSync(), contains("pagurusVersion = '$toolVersion'"));
   });
 }

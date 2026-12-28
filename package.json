@@ -1,7 +1,7 @@
 {
 	"name": "@pagurus/cli",
-	"version": "0.1.0",
-	"description": "Package any built web app as a desktop and Android app, in a WebView on its own origin.",
+	"version": "0.2.0",
+	"description": "Package any built web app as a desktop and mobile app, in a WebView on its own origin.",
 	"license": "MIT",
 	"type": "module",
 	"bin": {
@@ -22,7 +22,8 @@
 	],
 	"os": [
 		"linux",
-		"darwin"
+		"darwin",
+		"win32"
 	],
 	"engines": {
 		"node": ">=22"

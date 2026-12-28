@@ -14,6 +14,10 @@ external int evmnodeStart(Pointer<Utf8> config);
 @Native<Void Function()>(symbol: 'evmnode_stop')
 external void evmnodeStop();
 
+/// Listen again if the system took the socket; -1 on failure (then [evmnodeLastError]).
+@Native<Int32 Function()>(symbol: 'evmnode_resume')
+external int evmnodeResume();
+
 /// One JSON-RPC request in-process; free the result with [evmnodeFree].
 @Native<Pointer<Utf8> Function(Pointer<Utf8>)>(symbol: 'evmnode_request')
 external Pointer<Utf8> evmnodeRequest(Pointer<Utf8> body);

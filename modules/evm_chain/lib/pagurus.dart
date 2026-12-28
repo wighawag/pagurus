@@ -23,6 +23,7 @@ PagurusModule createPagurusModule() => EvmChainModule();
 
 class EvmChainModule extends PagurusModule {
   bool _running = false;
+  void Function(String)? _log;
 
   /// One JSON-RPC request handled in-process, for Dart code in the shell.
   String request(String body) {
@@ -52,6 +53,7 @@ class EvmChainModule extends PagurusModule {
     }
     if (port < 0) throw StateError('evm node did not start: ${takeString(evmnodeLastError())}');
     _running = true;
+    _log = context.log;
 
     Object? world;
     if (cfg['world'] is Map) {
@@ -77,6 +79,11 @@ class EvmChainModule extends PagurusModule {
         'world': world,
       },
     );
+  }
+
+  @override
+  Future<void> resume() async {
+    if (_running && evmnodeResume() < 0) _log?.call('cannot listen again: ${takeString(evmnodeLastError())}');
   }
 
   @override

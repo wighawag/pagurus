@@ -1,0 +1,16 @@
+name: flutter
+description: Flutter from its own repository, on PATH, and Node
+inputs:
+  version:
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with: {node-version: 24}
+    - shell: bash
+      run: |
+        git clone --quiet --depth 1 --branch "${{ inputs.version }}" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+        "$RUNNER_TEMP/flutter/bin/flutter" --version
+        "$RUNNER_TEMP/flutter/bin/flutter" config --no-analytics >/dev/null
+        if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$RUNNER_TEMP/flutter/bin"; else echo "$RUNNER_TEMP/flutter/bin"; fi >> "$GITHUB_PATH"

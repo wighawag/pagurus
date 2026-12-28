@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 /// Serves the web app on the page's origin, `http://127.0.0.1:<port>`, plus the
 /// shell's reserved path `/__pagurus/` (docs/adr/0003):
 ///
@@ -61,6 +63,10 @@ class PageServer {
 
   HttpServer? _server;
 
+  /// The listening socket, for a test to take away.
+  @visibleForTesting
+  HttpServer? get listener => _server;
+
   String get origin => 'http://127.0.0.1:$port';
 
   Future<void> start() async {
@@ -80,6 +86,41 @@ class PageServer {
   }
 
   Future<void> stop() async => _server?.close(force: true);
+
+  Future<void>? _checking;
+
+  /// Listens again if the system took the socket away: iOS may, from an app it
+  /// has suspended, and the app then finds its page's origin refusing every
+  /// connection. Same port, so the page carries on.
+  Future<void> ensureListening() => _checking ??= _ensureListening().whenComplete(() => _checking = null);
+
+  Future<void> _ensureListening() async {
+    if (_server == null || await _answers()) return;
+    try {
+      await _server?.close(force: true);
+    } catch (_) {}
+    for (var i = 0; ; i++) {
+      try {
+        return await start();
+      } on SocketException {
+        if (i == 20) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
+  }
+
+  Future<bool> _answers() async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 1);
+    try {
+      final req = await client.head('127.0.0.1', port, '/__pagurus/client.js');
+      final res = await req.close().timeout(const Duration(seconds: 1));
+      return res.statusCode == HttpStatus.ok;
+    } catch (_) {
+      return false;
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   Future<void> _handle(HttpRequest req) async {
     final res = req.response;

@@ -6,3 +6,5 @@ pubspec.lock
 dist/
 *.iml
 .idea/
+.e2e-*/
+site-app/

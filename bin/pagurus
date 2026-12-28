@@ -44,8 +44,9 @@ function home() {
 	return dir;
 }
 
+/** The folder of PATH that has `name`. */
 function onPath(name) {
-	return (process.env.PATH || '').split(delimiter).some((d) => {
+	return (process.env.PATH || '').split(delimiter).find((d) => {
 		try {
 			accessSync(join(d, name), constants.X_OK);
 			return d !== '';
@@ -62,8 +63,9 @@ function run(exe, args, options) {
 }
 
 const args = process.argv.slice(2);
-if (process.platform !== 'linux' && process.platform !== 'darwin') {
-	console.error(`pagurus: runs on Linux and macOS, not on ${process.platform} (WSL works like Linux)`);
+const windows = process.platform === 'win32';
+if (!windows && process.platform !== 'linux' && process.platform !== 'darwin') {
+	console.error(`pagurus: runs on Linux, macOS and Windows, not on ${process.platform}`);
 	process.exit(1);
 }
 if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
@@ -76,7 +78,8 @@ if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
 const pagurusHome = home();
 const cli = join(pagurusHome, 'packages/pagurus_cli');
 
-if (!onPath('flutter')) {
+const flutter = onPath(windows ? 'flutter.bat' : 'flutter');
+if (!flutter) {
 	if (onPath('nix-shell') && !process.env.PAGURUS_IN_NIX_SHELL) {
 		console.log('pagurus: no flutter on PATH, using nix-shell (the first time downloads the toolchain)');
 		const quote = (s) => `'${s.replaceAll("'", "'\\''")}'`;
@@ -86,8 +89,15 @@ if (!onPath('flutter')) {
 	console.error('pagurus: needs Flutter >= 3.38 on PATH (https://docs.flutter.dev/get-started/install), and the Android SDK to build for Android');
 	process.exit(1);
 }
+let dart = 'dart';
+if (windows) {
+	// (dart.bat needs a shell, and a shell its own quoting: the program itself)
+	dart = join(flutter, 'cache/dart-sdk/bin/dart.exe');
+	// a Flutter that never ran has not downloaded it yet
+	if (!existsSync(dart)) run('cmd', ['/c', 'flutter', '--version'], {stdio: 'ignore'});
+}
 if (!existsSync(join(cli, '.dart_tool/package_config.json'))) {
-	const status = run('dart', ['pub', 'get'], {cwd: cli, stdio: ['ignore', 'ignore', 'inherit']});
+	const status = run(dart, ['pub', 'get'], {cwd: cli, stdio: ['ignore', 'ignore', 'inherit']});
 	if (status !== 0) process.exit(status);
 }
-process.exit(run('dart', [join(cli, 'bin/pagurus.dart'), ...args], {env: {...process.env, PAGURUS_HOME: pagurusHome}}));
+process.exit(run(dart, [join(cli, 'bin/pagurus.dart'), ...args], {env: {...process.env, PAGURUS_HOME: pagurusHome}}));

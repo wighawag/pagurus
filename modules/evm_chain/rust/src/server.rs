@@ -73,14 +73,32 @@ pub struct Running {
     stop: Arc<AtomicBool>,
     accept: Option<JoinHandle<()>>,
     pub node: Arc<Mutex<Node>>,
+    static_dir: Option<PathBuf>,
+    auth: Auth,
 }
 
 impl Running {
+    /// Listens again, on the same port, if the system took the socket away: iOS
+    /// may, from an app it suspended. The world stays open.
+    pub fn ensure_listening(&mut self) -> Result<(), String> {
+        let address = std::net::SocketAddr::from(([127, 0, 0, 1], self.port));
+        if TcpStream::connect_timeout(&address, Duration::from_secs(1)).is_ok() {
+            return Ok(());
+        }
+        let listener = TcpListener::bind(address).map_err(|e| format!("bind {address}: {e}"))?;
+        // The thread of the lost socket may wait on it for ever (seen on iOS):
+        // it is left to itself, and has its own flag, never lowered again.
+        std::mem::replace(&mut self.stop, Arc::new(AtomicBool::new(false))).store(true, Ordering::SeqCst);
+        self.accept = Some(accept(listener, self.node.clone(), self.stop.clone(), self.static_dir.clone(), self.auth.clone()));
+        Ok(())
+    }
+
     pub fn stop(mut self) {
         self.stop.store(true, Ordering::SeqCst);
         // wake the accept loop
-        let _ = TcpStream::connect(("127.0.0.1", self.port));
-        if let Some(t) = self.accept.take() {
+        // (a thread whose socket the system took cannot be woken: not waited for)
+        let woken = TcpStream::connect(("127.0.0.1", self.port)).is_ok();
+        if let Some(t) = self.accept.take().filter(|_| woken) {
             let _ = t.join();
         }
         // dropping the chain closes the world's database
@@ -269,30 +287,34 @@ pub fn start(port: u16, data_dir: PathBuf, static_dir: Option<PathBuf>, auth: Au
     let port = listener.local_addr().map(|a| a.port()).unwrap_or(port);
     let node = Arc::new(Mutex::new(Node::new(data_dir)));
     let stop = Arc::new(AtomicBool::new(false));
-    let accept = {
-        let (node, stop) = (node.clone(), stop.clone());
-        std::thread::spawn(move || {
-            let auth = auth;
-            for stream in listener.incoming() {
-                if stop.load(Ordering::SeqCst) {
-                    break;
-                }
-                let Ok(stream) = stream else { continue };
-                // (an earlier version kept every connection in a list pruned by
-                // getpeername on each accept: with WebKitGTK opening a new
-                // connection per request, that was O(connections) per request
-                // and every RPC slowed from 0.5 to 1.6 ms over 150 cycles)
-                let (node, dir, stop, auth) = (node.clone(), static_dir.clone(), stop.clone(), auth.clone());
-                ACCEPTED.fetch_add(1, Ordering::Relaxed);
-                ALIVE.fetch_add(1, Ordering::Relaxed);
-                std::thread::spawn(move || {
-                    serve(stream, node, dir, stop, auth);
-                    ALIVE.fetch_sub(1, Ordering::Relaxed);
-                });
+    let accept = accept(listener, node.clone(), stop.clone(), static_dir.clone(), auth.clone());
+    Ok(Running { port, stop, accept: Some(accept), node, static_dir, auth })
+}
+
+fn accept(listener: TcpListener, node: Arc<Mutex<Node>>, stop: Arc<AtomicBool>, static_dir: Option<PathBuf>, auth: Auth) -> JoinHandle<()> {
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            if stop.load(Ordering::SeqCst) {
+                break;
             }
-        })
-    };
-    Ok(Running { port, stop, accept: Some(accept), node })
+            let Ok(stream) = stream else {
+                // (a client gone already, or no descriptor left: not a busy loop)
+                std::thread::sleep(Duration::from_millis(100));
+                continue;
+            };
+            // (an earlier version kept every connection in a list pruned by
+            // getpeername on each accept: with WebKitGTK opening a new
+            // connection per request, that was O(connections) per request
+            // and every RPC slowed from 0.5 to 1.6 ms over 150 cycles)
+            let (node, dir, stop, auth) = (node.clone(), static_dir.clone(), stop.clone(), auth.clone());
+            ACCEPTED.fetch_add(1, Ordering::Relaxed);
+            ALIVE.fetch_add(1, Ordering::Relaxed);
+            std::thread::spawn(move || {
+                serve(stream, node, dir, stop, auth);
+                ALIVE.fetch_sub(1, Ordering::Relaxed);
+            });
+        }
+    })
 }
 
 /// `evmnode_waitForHead [known, timeoutMs]` is answered here, WITHOUT the

@@ -12,6 +12,9 @@ class ConfigError implements Exception {
   String toString() => message;
 }
 
+/// The platforms an app can be built for.
+const allPlatforms = ['linux', 'android', 'macos', 'ios', 'windows'];
+
 /// Where a module package comes from.
 sealed class ModuleSource {
   const ModuleSource();
@@ -133,6 +136,8 @@ class PagurusConfig {
 
   /// `dev.example.my_app` gives org `dev.example`, project `my_app`.
   String get org => id.contains('.') ? id.substring(0, id.lastIndexOf('.')) : 'dev.pagurus';
+  /// The bundle id on iOS and macOS, where an underscore is not allowed.
+  String get appleId => id.split('.').map((w) => w.replaceAll('_', '-').replaceAll(RegExp(r'-+$'), '')).join('.');
   String get projectName => id.contains('.') ? id.substring(id.lastIndexOf('.') + 1) : id;
 
   static Map<String, Object?> _read(String file, {required bool optional}) {
@@ -250,7 +255,7 @@ class PagurusConfig {
           ? web['fallback'] as String?
           : const ['200.html', '404.html'].firstWhere((f) => File(p.join(webDir, f)).existsSync(), orElse: () => 'index.html'),
       startPath: web['startPath'] as String? ?? '/',
-      platforms: ((raw['platforms'] as List?) ?? ['linux', 'android']).cast<String>(),
+      platforms: ((raw['platforms'] as List?) ?? allPlatforms).cast<String>(),
       modules: modules,
       androidMinSdk: android['minSdk'] as int? ?? 26,
       androidAbis: ((android['abis'] as List?) ?? ['arm64-v8a']).cast<String>(),

@@ -74,6 +74,11 @@ void main() {
     await ws.close();
   });
 
+  test('coming back changes nothing while it listens', () async {
+    await module.resume();
+    expect((await post({'authorization': 'Bearer $token'})).$1, 200);
+  });
+
   test('in-process request', () {
     expect(jsonDecode(module.request('{"jsonrpc":"2.0","id":1,"method":"eth_chainId"}'))['result'], '0x539');
   });

@@ -14,18 +14,25 @@ icon and colour are the web app's own; a pagurus.json says the rest, if anything
 usage: pagurus <command> [platform] [--config pagurus.json]
 
 commands:
-  build linux|android   build the app (dist/ beside the config)
-  run linux|android     build, then run it (Linux: here; Android: install on the attached device and start)
-  generate linux|android  only write the Flutter project (.pagurus/app), to inspect or open in an IDE
+  build <platform>      build the app (dist/ beside the config)
+                        ios: an unsigned .ipa; with --simulator, an app for the simulator
+  run <platform>        build, then run it (Linux, macOS and Windows: here; Android: install on the attached
+                        device and start; iOS: in the open simulator)
+  generate <platform>   only write the Flutter project (.pagurus/app), to inspect or open in an IDE
   doctor                check the toolchain
+
+platforms: linux, android, on a Mac macos and ios, on Windows windows
 ''';
 
 Future<void> main(List<String> args) async {
   String? config;
   final rest = <String>[];
+  var simulator = false;
   for (var i = 0; i < args.length; i++) {
     if (args[i] == '--config' && i + 1 < args.length) {
       config = args[++i];
+    } else if (args[i] == '--simulator') {
+      simulator = true;
     } else if (args[i] == '-h' || args[i] == '--help') {
       stdout.write(usage);
       return;
@@ -42,8 +49,8 @@ Future<void> main(List<String> args) async {
       case 'doctor':
         exit(await doctor() ? 0 : 1);
       case 'build' || 'run' || 'generate':
-        if (rest.length < 2 || !const ['linux', 'android'].contains(rest[1])) {
-          stderr.writeln('pagurus ${rest[0]}: which platform? linux or android');
+        if (rest.length < 2 || !allPlatforms.contains(rest[1])) {
+          stderr.writeln('pagurus ${rest[0]}: which platform? one of ${allPlatforms.join(', ')}');
           exit(2);
         }
         final file = config ?? 'pagurus.json';
@@ -51,7 +58,7 @@ Future<void> main(List<String> args) async {
         final webBuild = PagurusConfig.webBuildOf(file, optional: optional);
         if (webBuild != null && rest[0] != 'generate') {
           say('web build: $webBuild');
-          await run('sh', ['-c', webBuild], cwd: p.dirname(p.absolute(file)));
+          await run(Platform.isWindows ? 'cmd' : 'sh', [Platform.isWindows ? '/c' : '-c', webBuild], cwd: p.dirname(p.absolute(file)));
         }
         final cfg = PagurusConfig.load(file, optional: optional);
         if (!cfg.platforms.contains(rest[1])) {
@@ -62,7 +69,7 @@ Future<void> main(List<String> args) async {
           say('Flutter project: $work');
           return;
         }
-        final out = await build(cfg, rest[1]);
+        final out = await build(cfg, rest[1], simulator: simulator || (rest[0] == 'run' && rest[1] == 'ios'));
         if (rest[0] == 'run') await launch(cfg, rest[1], out);
       default:
         stderr.writeln('unknown command ${rest[0]}\n');
