@@ -93,8 +93,9 @@ class PageServer {
     }
     if (path.startsWith('/__pagurus/')) return _shell(req, path.substring('/__pagurus/'.length));
 
+    // decoded: one segment can hold a whole path (`..%2F..%2Fsecret`)
     final segments = req.uri.pathSegments;
-    if (segments.any((s) => s == '..' || s.contains('\\'))) {
+    if (segments.any((s) => s == '..' || s.contains(RegExp(r'[/\\\x00]')))) {
       res.statusCode = HttpStatus.badRequest;
       return res.close();
     }

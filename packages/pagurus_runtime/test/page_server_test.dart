@@ -62,6 +62,20 @@ void main() {
     return [for (final m in got) (m as Map)['message']];
   }
 
+  test('serves nothing outside the web build', () async {
+    final secret = File('${web.path}-secret.txt')..writeAsStringSync('private');
+    addTearDown(secret.deleteSync);
+    final name = secret.uri.pathSegments.last;
+    // over a socket: a client normalizes the path before sending it
+    for (final path in ['/../$name', '/..%2F$name', '/%2e%2e%2f$name', '/x%2F..%2F..%2F$name', '/..%5C$name', '/a%00b']) {
+      final socket = await Socket.connect('127.0.0.1', port);
+      socket.write('GET $path HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n');
+      final answer = await utf8.decodeStream(socket);
+      expect(answer, isNot(contains('private')), reason: path);
+      expect(answer, matches(RegExp('^HTTP/1.1 40[04] ')), reason: path);
+    }
+  });
+
   test('open: only the page, only http(s)', () async {
     expect(await open('https://wallet.example/login/'), 204);
     expect(await open('https://wallet.example/', token: false), 401);
