@@ -100,6 +100,7 @@ void main() {
     for (final (url, id) in [
       ('https://2048.com', 'com.a2048_app'),
       ('https://in.new', 'new_.in_app'),
+      ('https://mygame.fun', 'fun_.mygame_app'),
       ('https://play.my-game.co.uk', 'uk.co.my_game.play_app'),
     ]) {
       template(config: {'canonicalURL': url});

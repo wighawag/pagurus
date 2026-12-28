@@ -124,20 +124,22 @@ class WebApp {
     final words = host == null ? ['dev', 'pagurus', word(name)] : host.split('.').reversed.map(word).toList();
     // The last word names the Dart package too, where many words are taken (by
     // the language, and by every package the app uses). In the others only
-    // Java's own are.
+    // the keywords of Java and Kotlin are.
     final last = words.removeLast();
     return [
-      for (final w in words) _javaKeywords.contains(w) ? '${w}_' : w,
+      for (final w in words) _keywords.contains(w) ? '${w}_' : w,
       last == 'app' ? 'web_app' : (last.endsWith('_app') ? last : '${last}_app'),
     ].join('.');
   }
 
-  static const _javaKeywords = {
+  static const _keywords = {
     'abstract', 'assert', 'boolean', 'break', 'byte', 'case', 'catch', 'char', 'class', 'const', 'continue', //
     'default', 'do', 'double', 'else', 'enum', 'extends', 'false', 'final', 'finally', 'float', 'for', 'goto', 'if',
     'implements', 'import', 'in', 'instanceof', 'int', 'interface', 'is', 'long', 'native', 'new', 'null', 'package',
     'private', 'protected', 'public', 'return', 'short', 'static', 'strictfp', 'super', 'switch', 'synchronized', 'this',
     'throw', 'throws', 'transient', 'true', 'try', 'void', 'volatile', 'while',
+    // Kotlin's, which the Android activity is written in
+    'as', 'fun', 'object', 'typealias', 'typeof', 'val', 'var', 'when',
   };
 
   /// The manifest's largest PNG for [purpose] (`any` or `maskable`), or null.
