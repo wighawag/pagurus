@@ -261,15 +261,23 @@ async function openPush() {
 	};
 	const listen = () => send({listen: ['click', 'push'].filter((kind) => listeners[kind].size > 0)});
 
-	/** Every listener, and whether all went well. */
+	/**
+	 * Every listener, and whether all went well: that they were called, or for a
+	 * change that they are done. (A tap waits for nobody's page to load, or the
+	 * module takes it for lost and gives it again.)
+	 */
 	async function tell(kind, what) {
 		let ok = listeners[kind].size > 0;
+		const failed = (e) => {
+			ok = false;
+			console.error(`pagurus: a ${kind} listener failed`, e);
+		};
 		for (const listener of [...listeners[kind]]) {
 			try {
-				await listener(what);
+				const done = Promise.resolve(listener(what)).catch(failed);
+				if (kind === 'change') await done;
 			} catch (e) {
-				ok = false;
-				console.error(`pagurus: a ${kind} listener failed`, e);
+				failed(e);
 			}
 		}
 		return ok;
@@ -338,7 +346,8 @@ async function openPush() {
 				if (socket === ws) socket = undefined;
 				for (const {reject} of calls.values()) reject(new DOMException('the push module went away', 'AbortError'));
 				calls.clear();
-				setTimeout(() => connect().catch(() => {}), 1000);
+				// (nothing will ever come where there is no push)
+				if (state.support.reason !== 'not-on-this-platform') setTimeout(() => connect().catch(() => {}), 1000);
 			};
 		});
 	}

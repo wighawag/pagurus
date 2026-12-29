@@ -1,7 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
-    <application>
+    <application
+        android:fullBackupContent="@xml/pagurus_push_backup"
+        android:dataExtractionRules="@xml/pagurus_push_extraction">
         <!-- What the push service delivers. Bound by the UnifiedPush library, in this app only. -->
         <service android:name=".PushReceiver" android:exported="false">
             <intent-filter>

@@ -180,6 +180,17 @@ const steps = {
 		await open();
 		await until('granted', () => page.eval(`${el('state')}.textContent.includes('permission: granted')`));
 	},
+	async 'allowed, switched off in the settings, refused: denied'() {
+		if (android < 33) return;
+		await allow(APP, false); // (this ends the app)
+		await open();
+		await press('on');
+		await d.tapText(/^Don.t allow$/);
+		await until('denied', () => page.eval(`${el('state')}.textContent.includes('permission: denied')`));
+		await d.home();
+		await allow(APP);
+		await open();
+	},
 	async 'subscribes'() {
 		await press('on');
 		mine = await subscription();
@@ -361,8 +372,15 @@ const steps = {
 			await until('ntfy takes a message', async () => (await send(theirs, message('by ntfy'), keys())).ok, 60_000);
 			await shown('by ntfy', OTHER);
 		},
-		async 'it is removed while the app is closed: the next start goes on with Google, and the page is told'() {
+		async 'it is removed while the app is closed: the next start with a network goes on with Google, and the page is told'() {
 			await d.adb('uninstall', 'io.heckel.ntfy');
+			await d.sh('svc wifi disable; svc data disable');
+			await open(OTHER);
+			await sleep(15_000);
+			assert.doesNotMatch(await log(), /The system changed the address/);
+			await d.kill(OTHER);
+			await d.sh('svc wifi enable; svc data enable');
+			await sleep(8000);
 			await open(OTHER);
 			await until('told', async () => (await log()).includes('The system changed the address'), 45_000);
 			const next = await subscription();

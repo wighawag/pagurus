@@ -26,6 +26,7 @@ class Push(private val context: Context) {
     /** What the running `subscribe` waits for: the answer of the push service. */
     private class Waiting(val vapid: String, val done: (PushError?) -> Unit) {
         var retried = false
+        var choosing = false
     }
 
     private var waiting: Waiting? = null
@@ -36,6 +37,8 @@ class Push(private val context: Context) {
     private fun installed(s: Subscription) = s.distributor in UnifiedPush.getDistributors(context)
 
     fun subscribe(activity: Activity, vapid: String, done: (PushError?) -> Unit) {
+        // (Android's dialog can go away without a word)
+        if (waiting?.choosing == true) fail("AbortError", "asked again")
         if (waiting != null) return done(PushError("AbortError", "already subscribing"))
         val now = store.current
         if (now != null && installed(now)) {
@@ -49,8 +52,16 @@ class Push(private val context: Context) {
                 ask(vapid)
             }
             // several push apps and no default: Android's own dialog, once
-            ResolvedDistributor.ToSelect -> UnifiedPush.tryUseDefaultDistributor(activity) { chosen ->
-                main.post { if (chosen) ask(vapid) else fail("AbortError", "no push app was chosen") }
+            ResolvedDistributor.ToSelect -> {
+                val w = waiting!!
+                w.choosing = true
+                UnifiedPush.tryUseDefaultDistributor(activity) { chosen ->
+                    main.post {
+                        if (waiting !== w) return@post
+                        w.choosing = false
+                        if (chosen) ask(vapid) else fail("AbortError", "no push app was chosen")
+                    }
+                }
             }
             ResolvedDistributor.NoneAvailable ->
                 // several push apps, none of which can be made the default
@@ -124,14 +135,8 @@ class Push(private val context: Context) {
     }
 
     fun onFailed(reason: String) {
-        val w = waiting
-        if (w == null) {
-            // a renewal, often offline: the subscription is still the one we have,
-            // unless its push app is gone and the next one refused
-            val now = store.current
-            if (now != null && !installed(now)) store.changed(null)
-            return
-        }
+        // A renewal, often offline: what we have is kept, and the next start asks again.
+        val w = waiting ?: return
         if (reason == "INTERNAL_ERROR" && !w.retried) {
             w.retried = true
             main.postDelayed({ if (waiting === w) ask(w.vapid) }, 1_000)

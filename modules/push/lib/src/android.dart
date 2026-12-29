@@ -23,9 +23,9 @@ class AndroidBackend extends PushBackend {
       }
       return null;
     });
-    final state = await _call('start', {'channelName': channelName, 'color': color});
+    await _call('start', {'channelName': channelName, 'color': color});
     await _takeTap(); // the one that started the app
-    return state;
+    return state(); // (it may have changed meanwhile)
   }
 
   @override

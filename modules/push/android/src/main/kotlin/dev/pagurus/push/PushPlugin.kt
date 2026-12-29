@@ -105,6 +105,7 @@ class PushPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler
     private fun subscribe(key: String, done: (PushError?) -> Unit) {
         val a = activity ?: return done(PushError("AbortError", "the app is not on the screen"))
         if (!push.available) return done(PushError("NotSupportedError", "this device has no push service"))
+        if (asked != null) return done(PushError("AbortError", "already asking"))
         askPermission(a) { granted ->
             if (granted) push.subscribe(a, key, done) else done(PushError("NotAllowedError", "notifications are not allowed"))
         }
@@ -114,16 +115,18 @@ class PushPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler
         if (Notifier(context).allowed) return "granted"
         val a = activity
         if (Build.VERSION.SDK_INT < 33 || hasPermission()) return "denied" // switched off in the settings
-        val mayAskAgain = a?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
-        return if (push.store.refusedOnce && a != null && !mayAskAgain) "denied" else "default"
+        return if (push.store.refusedOnce && a != null && !mayAskAgain(a)) "denied" else "default"
     }
+
+    private fun mayAskAgain(a: Activity) = a.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
 
     private fun hasPermission() =
         Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     private fun askPermission(a: Activity, then: (Boolean) -> Unit) {
         if (Notifier(context).allowed) return then(true)
-        if (hasPermission() || asked != null) return then(false)
+        if (hasPermission()) return then(false)
+        if (mayAskAgain(a)) push.store.refusedOnce = true
         asked = then
         a.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST)
     }
@@ -134,7 +137,7 @@ class PushPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler
         // it says that the app may explain itself and ask again, once.
         val granted = Notifier(context).allowed
         if (granted) push.store.refusedOnce = false
-        else if (activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true) push.store.refusedOnce = true
+        else if (activity?.let(::mayAskAgain) == true) push.store.refusedOnce = true
         asked.also { asked = null }?.invoke(granted)
         changed()
         return true

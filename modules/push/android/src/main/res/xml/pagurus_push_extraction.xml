@@ -1,0 +1,11 @@
+<!-- The same from Android 12 on (pagurus_push_backup.xml). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="pagurus_push.xml"/>
+        <exclude domain="database" path="unifiedpush-connector"/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="pagurus_push.xml"/>
+        <exclude domain="database" path="unifiedpush-connector"/>
+    </device-transfer>
+</data-extraction-rules>

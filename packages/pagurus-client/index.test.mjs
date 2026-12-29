@@ -134,6 +134,13 @@ test('push: the page and the module', async () => {
 	stop();
 	assert.deepEqual(socket.sent.pop(), {listen: ['push']});
 
+	// taken when the page was told, however long it then takes to get there
+	const stopSlow = push.onClick(() => new Promise(() => {}));
+	socket.says({n: 4, click: {}});
+	await settle();
+	assert.deepEqual(socket.sent.pop(), {n: 4, ok: true});
+	stopSlow();
+
 	// the socket goes away: a new one, which knows what the page listens to
 	state = having('https://push/2');
 	socket.readyState = 3;

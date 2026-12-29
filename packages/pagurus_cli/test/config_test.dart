@@ -69,6 +69,20 @@ void main() {
     expect(load().icon, isNull);
   });
 
+  test('what notifications need: the website and an icon that is a shape', () {
+    template();
+    expect([load().website, load().monochromeIcon], ['https://my-game.org', null]);
+    file('dist/index.html', '<link rel="manifest" href="m.json">');
+    file('dist/m.json', {'name': 'Tiny', 'icons': [{'src': 'mono.png', 'purpose': 'monochrome'}]});
+    file('dist/mono.png', png(96));
+    file('pagurus.json', {'web': {'dir': 'dist'}, 'website': 'https://game.example.com'});
+    expect([load().website, p.basename(load().monochromeIcon!), load().icon], ['https://game.example.com', 'mono.png', null]);
+    for (final bad in ['http://game.example.com', 'https://game.example.com/', 'https://game.example.com/x', 'https://game.example.com:8080', 'game.example.com']) {
+      file('pagurus.json', {'web': {'dir': 'dist'}, 'website': bad});
+      expect(load, throwsA(isA<ConfigError>()), reason: bad);
+    }
+  });
+
   test('pagurus.json wins over what the web app says', () {
     template(config: {'appId': 'org.my_game.app'});
     expect([load().id, load().idWasDerived], ['org.my_game.app', false]);

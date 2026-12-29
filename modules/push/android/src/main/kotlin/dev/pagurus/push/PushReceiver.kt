@@ -2,6 +2,7 @@ package dev.pagurus.push
 
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import org.unifiedpush.android.connector.FailedReason
 import org.unifiedpush.android.connector.PushService
@@ -23,6 +24,8 @@ class PushReceiver : PushService() {
             return
         }
         val text = message.content.decodeToString()
+        // the library lets the phone sleep again as soon as this returns
+        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:push").acquire(5_000)
         main.post {
             val shown = Message.parse(text, applicationInfo.loadLabel(packageManager).toString())
             val notifier = Notifier(this)

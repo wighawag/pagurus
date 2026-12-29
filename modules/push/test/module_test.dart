@@ -20,7 +20,10 @@ class FakeBackend extends PushBackend {
   Future<PushState> state() async => now;
   @override
   Future<PushState> subscribe(String key) async {
-    if (key == 'no') throw PushError('NotAllowedError', 'refused');
+    if (key == 'no') {
+      now = const PushState(when: 'closed', permission: 'denied');
+      throw PushError('NotAllowedError', 'refused');
+    }
     return now = PushState(when: 'closed', permission: 'granted', current: sub(1));
   }
 
@@ -87,6 +90,8 @@ void main() {
     expect((await p.next((m) => m.containsKey('state')))['state']['current'], isNull);
     p.send({'id': 1, 'do': 'subscribe', 'key': 'no'});
     expect(await p.next((m) => m['id'] == 1), {'id': 1, 'error': {'name': 'NotAllowedError', 'message': 'refused'}});
+    // the page knew of the refusal before
+    expect((await p.next((m) => m.containsKey('state')))['state']['permission'], 'denied');
     p.send({'id': 2, 'do': 'subscribe', 'key': 'k'});
     final state = (await p.next((m) => m.containsKey('state')))['state'] as Map;
     expect(state['current'], {'endpoint': 'https://push/1', 'keys': {'p256dh': 'p1', 'auth': 'a1'}, 'key': 'k'});

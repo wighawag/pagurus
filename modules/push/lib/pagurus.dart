@@ -122,6 +122,8 @@ class PushModule extends PagurusModule {
         }
       } on PushError catch (e) {
         error = {'name': e.name, 'message': e.message};
+        // a refusal changes the permission, and the page looks at it at once
+        _changed(await _backend!.state());
       } catch (e) {
         error = {'name': 'AbortError', 'message': '$e'};
       }

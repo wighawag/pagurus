@@ -27,51 +27,46 @@ data class Subscription(
     }
 }
 
+/** The subscription, and the one the page last knew when the system has changed it since. */
+data class Known(val current: Subscription?, val old: Subscription?) {
+    /** The system replaced or ended it. */
+    fun changed(to: Subscription?): Known {
+        if (to == current) return this
+        val before = old ?: current
+        // (back to the one the page knew: it may have been told of the other meanwhile)
+        return Known(to, if (before == to) current else before)
+    }
+
+    /** The page has dealt with the change, when [seen] was the current one (null for none). */
+    fun told(seen: Subscription?) = Known(current, if (current == seen) null else seen ?: old)
+}
+
 /**
  * What has to be known without the page: messages come, and subscriptions
  * change, with the app closed. (The private key is the UnifiedPush library's,
- * sealed by a key of the Android Keystore.)
+ * sealed by a key of the Android Keystore.) Used on the main thread.
  */
 class Store(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("pagurus_push", Context.MODE_PRIVATE)
 
-    var current: Subscription?
-        get() = Subscription.of(prefs.getString("current", null))
-        private set(v) = prefs.edit { putString("current", v?.toJson()?.toString()) }
+    private var known: Known
+        get() = Known(Subscription.of(prefs.getString("current", null)), Subscription.of(prefs.getString("old", null)))
+        set(v) = prefs.edit {
+            putString("current", v.current?.toJson()?.toString())
+            putString("old", v.old?.toJson()?.toString())
+        }
 
-    /** The subscription the page last knew, when the system has changed it since. */
-    var old: Subscription?
-        get() = Subscription.of(prefs.getString("old", null))
-        private set(v) = prefs.edit { putString("old", v?.toJson()?.toString()) }
+    val current: Subscription? get() = known.current
+    val old: Subscription? get() = known.old
 
     /** The page asked for this one. */
-    @Synchronized
-    fun subscribed(s: Subscription) {
-        current = s
-    }
+    fun subscribed(s: Subscription) { known = known.copy(current = s) }
 
     /** The page ended it. */
-    @Synchronized
-    fun unsubscribed() {
-        prefs.edit { remove("current").remove("old") }
-    }
+    fun unsubscribed() { known = Known(null, null) }
 
-    /** The system replaced or ended it. */
-    @Synchronized
-    fun changed(to: Subscription?) {
-        val was = current
-        if (was == to) return
-        val known = old ?: was
-        current = to
-        // (back to the one the page knew: it may have been told of the other meanwhile)
-        old = if (known == to) was else known
-    }
-
-    /** The page has dealt with the change, when [seen] was the current one (null for none). */
-    @Synchronized
-    fun told(seen: Subscription?) {
-        old = if (current == seen) null else seen ?: old
-    }
+    fun changed(to: Subscription?) { known = known.changed(to) }
+    fun told(seen: Subscription?) { known = known.told(seen) }
 
     /** Android said, once, that the permission may be asked again: from then on, not saying it means no. */
     var refusedOnce: Boolean

@@ -23,7 +23,11 @@ const push = await pushRegistration(); // undefined in a browser: use the servic
 if (push && push.support.when !== 'none') {
 	push.onClick(({url, data}) => url && goTo(url)); // a page of the app, also when the tap started it
 	push.onPush(({notification}) => showInThePage(notification)); // the app is in front
-	push.onChange(({oldSubscription}) => registerAgainWithYourServer(oldSubscription));
+	push.onChange(async ({oldSubscription}) => {
+		showThePermissionAndSupportAgain();
+		// throws when it could not: it comes again
+		if (oldSubscription) await tellYourServer(oldSubscription, await push.pushManager.getSubscription());
+	});
 
 	button.onclick = async () => {
 		const subscription = await push.pushManager.subscribe({userVisibleOnly: true, applicationServerKey});
@@ -33,7 +37,8 @@ if (push && push.support.when !== 'none') {
 ```
 
 - **Listen early**, at each start: a tapped notification's address comes to `onClick`, and nowhere else.
-- **`onChange` with an `oldSubscription`**: the system gave the app a new address, so the server has to be told, or nothing arrives any more. It comes until a listener has succeeded. When `getSubscription()` is then null, the user ended it in their push app: leave it off.
+- **`onChange` with an `oldSubscription`**: the system gave the app a new address, so the server has to be told, or nothing arrives any more. It comes again until a listener has succeeded. When `getSubscription()` is then null, the user ended it in their push app, or removed the only one: leave it off.
+- **With `@push-notification/client`**, `enable()` does not throw: look at the store's `error` after it, and throw. Give it the `senders` the old subscription had (in `list()`, under the SHA-256 of its endpoint), or every sender is accepted again. Only the account that is signed in can be registered again: another one notified on the same phone has to sign in
 - **The website's addresses are the app's.** Name the website with `canonicalURL` in `src/web-config.json` or `website` in `pagurus.json`. Then a message that leads to `https://game.example.com/room/7` opens `/room/7` in the app. One that leads to any other site only opens the app.
 - **The icon** in the status bar is the `monochrome` one of the web manifest (a PNG, only its shape is drawn), else a bell.
 
@@ -47,11 +52,11 @@ The text is `{"web_push": 8030, "notification": {...}}`, the older `{title, opti
 
 ## On the phone
 
-- **Who delivers**: the user's [UnifiedPush](https://unifiedpush.org/users/distributors/) app if they have one, else Google Play services, spoken to directly. With several and no default, Android asks once which. With neither, `support.when` is `none` (`no-push-service`).
+- **Who delivers**: the user's [UnifiedPush](https://unifiedpush.org/users/distributors/) app if they have one when the page subscribes, else Google Play services, spoken to directly. With several and no default, Android asks once which. With neither, `support.when` is `none` (`no-push-service`).
 - **Permission**: asked by `subscribe()`, never before. Android 13 and later ask, twice at most; then only the phone's settings help, and `permission` is `denied`.
 - **Closed, asleep, restarted, updated**: messages are shown, without starting the page.
 - **Force-stopped** in the settings: nothing until the app is opened again. That is Android's rule.
-- **Uninstalled, or `unsubscribe()`**: the server gets 410 (or 404) at the next message.
+- **Uninstalled, or `unsubscribe()`**: the server gets 410 (or 404) at the next message. (`unsubscribe()` without a network cannot tell Google: the message then comes to the phone, which cannot read it any more and drops it.)
 
 ## Security
 

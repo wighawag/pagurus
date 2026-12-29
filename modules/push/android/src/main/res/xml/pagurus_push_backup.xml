@@ -1,0 +1,5 @@
+<!-- An address and its keys are one phone's: restored on another, or after a new install, they would be wrong. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="pagurus_push.xml"/>
+    <exclude domain="database" path="unifiedpush-connector"/>
+</full-backup-content>

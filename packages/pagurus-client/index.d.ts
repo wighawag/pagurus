@@ -74,7 +74,7 @@ export interface PushedNotification {
 }
 
 export interface PushRegistration {
-	/** As a service worker registration's. `subscribe()` is what asks for the permission. */
+	/** As a service worker registration's (what asks for a whole one needs a cast). `subscribe()` is what asks for the permission. */
 	readonly pushManager: PushManager;
 	/** When messages arrive: with the app closed too, only while it runs, or never. The latest known. */
 	readonly support: {when: 'closed' | 'running' | 'none'; reason?: PushSupportReason; message?: string};
