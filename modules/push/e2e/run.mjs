@@ -138,9 +138,14 @@ async function sendAesgcm(to, text) {
 
 const android = Number(await d.sh('getprop ro.build.version.sdk'));
 /** In the phone's settings. (Before Android 13 there is no question: they are on until switched off.) */
-const allow = (app, yes = true) => d.sh(android >= 33
-	? `pm ${yes ? 'grant' : 'revoke'} ${app} android.permission.POST_NOTIFICATIONS`
-	: `appops set ${app} POST_NOTIFICATION ${yes ? 'allow' : 'ignore'}`);
+async function allow(app, yes = true) {
+	if (android >= 33) return d.sh(`pm ${yes ? 'grant' : 'revoke'} ${app} android.permission.POST_NOTIFICATIONS`);
+	if (yes && app === OTHER) return; // it never was off
+	await d.sh(`am start -a android.settings.APP_NOTIFICATION_SETTINGS --es android.provider.extra.APP_PACKAGE ${app}`);
+	await d.tapText(/^All .* notifications$/);
+	await sleep(1000);
+	await d.home();
+}
 let mine;
 let theirs;
 const steps = {
@@ -290,6 +295,7 @@ const steps = {
 		await d.sh(`am broadcast -a org.unifiedpush.android.connector.NEW_ENDPOINT -p ${APP} --es token ${uuid} --es endpoint https://push.example/changed`);
 		await until('told', async () => (await log()).includes('The system changed the address'));
 		assert.equal((await subscription()).endpoint, 'https://push.example/changed');
+		await sleep(6000); // (the WebView writes the page's storage down late)
 		// the next start asks again, and gets what Google really has
 		await d.kill(APP);
 		await open();

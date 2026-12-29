@@ -27,11 +27,17 @@ export function device(serial) {
 	const adb = async (...args) => (await run('adb', ['-s', serial, ...args], {maxBuffer: 1 << 26})).stdout.trim();
 	const sh = (command) => adb('shell', command);
 
+	// (by name, or before Android 14 as a number)
+	const isSummary = (r) => {
+		const flags = /flags=(\S+)/.exec(r)?.[1] ?? '';
+		return flags.includes('GROUP_SUMMARY') || (Number(flags) & 0x200) !== 0;
+	};
+
 	/** The notifications of an app, from the system's own list. */
 	async function notifications(app, summaries = false) {
 		const dump = await sh('dumpsys notification --noredact');
 		const list = dump.slice(dump.indexOf('Notification List:'), dump.indexOf('\n  \n', dump.indexOf('Notification List:')) + 1 || undefined);
-		return list.split('NotificationRecord(').slice(1).filter((r) => r.includes(`pkg=${app} `) && (summaries || !/flags=\S*GROUP_SUMMARY/.test(r))).map((r) => ({
+		return list.split('NotificationRecord(').slice(1).filter((r) => r.includes(`pkg=${app} `) && (summaries || !isSummary(r))).map((r) => ({
 			title: /android\.title=String \((.*)\)/.exec(r)?.[1],
 			text: /android\.text=String \((.*)\)/.exec(r)?.[1],
 			tag: / tag=(\S+)/.exec(r)?.[1],

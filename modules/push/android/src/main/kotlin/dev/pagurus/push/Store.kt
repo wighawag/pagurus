@@ -63,7 +63,8 @@ class Store(context: Context) {
         if (was == to) return
         val known = old ?: was
         current = to
-        old = known.takeIf { it != to }
+        // (back to the one the page knew: it may have been told of the other meanwhile)
+        old = if (known == to) was else known
     }
 
     /** The page has dealt with the change, when [seen] was the current one (null for none). */
