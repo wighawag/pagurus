@@ -82,8 +82,9 @@ abstract class PushBackend {
 
   /// Set by the module: a message came with the app in front. True when the
   /// page has taken it, else the system shows it. [notification] is what it
-  /// would show: `title`, `body`, `tag`, `silent`, `navigate`, `data`.
-  Future<bool> Function(String text, Map<String, Object?> notification)? onMessage;
+  /// would show: `title`, `body`, `tag`, `silent`, `navigate`, `data`. [until]
+  /// (ms since the epoch): from then on the page must leave it to the system.
+  Future<bool> Function(String text, Map<String, Object?> notification, int until)? onMessage;
 }
 
 /// Where pagurus has no push yet.

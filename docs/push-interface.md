@@ -40,7 +40,9 @@ type PushReason =
 
 - **A subscription** has `endpoint`, `expirationTime`, `options`, `getKey()`, `toJSON()`, `unsubscribe()`. The endpoint is a standard Web Push one everywhere (RFC 8030, 8291 `aes128gcm`, 8292), so the push server needs nothing new.
 - **`subscribe()`** asks for the permission, and nothing else does. It rejects with the browser's names: `NotAllowedError` (refused), `InvalidStateError` (already subscribed with another key), `NotSupportedError` (`support.when` is `none`), `AbortError` (the push service did not answer).
-- **`getSubscription()`** answers null without the permission, as a browser ends a subscription when it is taken away. It comes back with the permission.
+- **`getSubscription()`** answers null without the permission, as a browser ends a subscription when it is taken away. It comes back, the same one, with the permission; `onChange` tells the page of both when the app runs, and else it reads them at its start (Android ends an app whose permission is taken away). Meanwhile the server still has the address: what it sends is dropped, not kept for later.
+- **One subscription for the app, not for an account**, as in a browser. Several accounts can be registered on it at the server. It lives on after a sign-out: a page that wants no more notifications for an account takes it off at the server.
+- **A message is shown once.** `onPush` has it only when the app is in front and the page has a listener and tells it within a second. While the page loads, is frozen or busy, or when every listener fails at once, the system shows it. After that second the page leaves it alone. A listener that fails later has had it.
 - **`url`** is on the app's own origin or absent. An address of the website is turned into the app's; one of any other origin is dropped, never opened.
 - **`onChange` with `oldSubscription`** comes again at the next start until a listener has returned, or its promise has resolved, so a page that was offline does not lose it.
 - **`timestamp`** of a click is the notification's: when it came, unless the message gives another.
@@ -57,4 +59,4 @@ type PushReason =
 | `onClick` | the notification's own (not exported) activity | the notification's action over D-Bus, which starts the app | the notification centre's delegate | as on iPhone | the notification's activation, which starts the app |
 | `onPush` | the app is on the screen | the window has the focus | the delegate's "will present" | as on iPhone | the window has the focus |
 | `onChange` | the push service gives a new address, or the UnifiedPush app is gone | the same, over D-Bus | the token differs at a start | as on iPhone | the channel differs at a start (it lasts 30 days) |
-| `unsubscribe` | unregisters, keys deleted | the same | the gateway forgets nothing (it stores nothing): the app deletes the keys and stops asking for notifications | as on iPhone | closes the channel |
+| `unsubscribe` | unregisters, keys deleted | the same | the app unregisters from Apple and deletes the keys. It rests on the first: an extension that cannot decrypt a message can only hide it with a right Apple grants on request ([`usernotifications.filtering`](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.usernotifications.filtering)) | as on iPhone | closes the channel |

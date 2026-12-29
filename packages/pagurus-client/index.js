@@ -262,25 +262,26 @@ async function openPush() {
 	const listen = () => send({listen: ['click', 'push'].filter((kind) => listeners[kind].size > 0)});
 
 	/**
-	 * Every listener, and whether all went well: that they were called, or for a
-	 * change that they are done. (A tap waits for nobody's page to load, or the
-	 * module takes it for lost and gives it again.)
+	 * Tells every listener. A change is dealt with when all are done; a tap or a
+	 * message is taken when one was called and did not fail at once (a tap waits
+	 * for nobody's page to load, or the module takes it for lost).
 	 */
 	async function tell(kind, what) {
-		let ok = listeners[kind].size > 0;
-		const failed = (e) => {
-			ok = false;
-			console.error(`pagurus: a ${kind} listener failed`, e);
-		};
-		for (const listener of [...listeners[kind]]) {
+		let failed = 0;
+		const told = [...listeners[kind]].map(async (listener) => {
 			try {
-				const done = Promise.resolve(listener(what)).catch(failed);
-				if (kind === 'change') await done;
+				await listener(what);
 			} catch (e) {
-				failed(e);
+				failed++;
+				console.error(`pagurus: a ${kind} listener failed`, e);
 			}
+		});
+		if (kind === 'change') {
+			await Promise.all(told);
+			return told.length > 0 && failed === 0;
 		}
-		return ok;
+		await new Promise((resolve) => setTimeout(resolve));
+		return failed < told.length;
 	}
 
 	/** A link of a message is only ever one of this page's origin: the module checks it, and so does the page. */
@@ -318,6 +319,8 @@ async function openPush() {
 			const {url, ...rest} = message.click;
 			tell('click', {...rest, ...own(url)}).then((ok) => send({n: message.n, ok}));
 		} else if (message.push) {
+			// The page was busy, and by now the system shows it: once is enough.
+			if (Date.now() >= message.push.until) return;
 			const {url, ...shown} = message.push.notification;
 			tell('push', {text: message.push.text, notification: {...shown, ...own(url)}}).then((ok) => send({n: message.n, ok}));
 		} else if (calls.has(message.id)) {

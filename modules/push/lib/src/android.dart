@@ -19,7 +19,7 @@ class AndroidBackend extends PushBackend {
           await _takeTap();
         case 'push':
           final m = call.arguments as Map;
-          return await onMessage?.call(m['text'] as String, jsonDecode(m['notification'] as String) as Map<String, Object?>) ?? false;
+          return await onMessage?.call(m['text'] as String, jsonDecode(m['notification'] as String) as Map<String, Object?>, m['until'] as int) ?? false;
       }
       return null;
     });

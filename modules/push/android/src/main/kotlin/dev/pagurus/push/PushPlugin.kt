@@ -84,7 +84,7 @@ class PushPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler
 
     fun tapped() = main.post { if (live === this) channel.invokeMethod("tapped", null) }
 
-    /** Offers a message to the page in front. It has two seconds to take it, else [then] hears false. */
+    /** Offers a message to the page in front. It has a second to take it, and one more to say so, else [then] hears false. */
     fun offer(text: String, m: Message, then: (Boolean) -> Unit) {
         var done = false
         fun answer(taken: Boolean) {
@@ -93,7 +93,7 @@ class PushPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler
             then(taken)
         }
         main.postDelayed({ answer(false) }, 2_000)
-        channel.invokeMethod("push", mapOf("text" to text, "notification" to m.toJson().toString()), object : MethodChannel.Result {
+        channel.invokeMethod("push", mapOf("text" to text, "until" to System.currentTimeMillis() + 1_000, "notification" to m.toJson().toString()), object : MethodChannel.Result {
             override fun success(r: Any?) = answer(r == true)
             override fun error(code: String, message: String?, details: Any?) = answer(false)
             override fun notImplemented() = answer(false)

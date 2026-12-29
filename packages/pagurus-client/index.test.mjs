@@ -141,6 +141,21 @@ test('push: the page and the module', async () => {
 	assert.deepEqual(socket.sent.pop(), {n: 4, ok: true});
 	stopSlow();
 
+	// a message is shown once: by the system when the page fails at once, or comes too late
+	console.error = () => {};
+	const stopFailing = push.onClick(async () => {
+		throw new Error('no');
+	});
+	socket.says({n: 5, click: {}});
+	await settle();
+	assert.deepEqual(socket.sent.pop(), {n: 5, ok: false});
+	console.error = error;
+	stopFailing();
+	const before = [got.length, socket.sent.length];
+	socket.says({n: 6, push: {text: '{}', until: Date.now() - 1, notification: {title: 'late'}}});
+	await settle();
+	assert.deepEqual([got.length, socket.sent.length], before);
+
 	// the socket goes away: a new one, which knows what the page listens to
 	state = having('https://push/2');
 	socket.readyState = 3;

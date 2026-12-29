@@ -9,7 +9,7 @@
 ///   `{n, ok}` (the click or message `n` was taken, or not), and
 ///   `{told: <endpoint or null>}` (`state.old` was dealt with);
 /// - module to page: `{state}` at the start and at each change, `{id, error?}`,
-///   `{n, click: {url?, data?, timestamp?}}`, `{n, push: {text, notification}}`.
+///   `{n, click: {url?, data?, timestamp?}}`, `{n, push: {text, notification, until}}`.
 ///
 /// Config (`modules.<id>.config` in pagurus.json): `channelName`, what the
 /// notifications are called in the phone's settings.
@@ -40,7 +40,8 @@ class PushModule extends PagurusModule {
   _Page? _tapAt; // the page that was asked to
   int _n = 0;
 
-  /// How long the page in front has to take a message (Android waits for two seconds).
+  /// How long the page in front has to answer. It leaves a message alone after
+  /// a second (`until`), so an answer that is late is not a message shown twice.
   static const _answerTime = Duration(milliseconds: 1500);
 
   @override
@@ -163,11 +164,13 @@ class PushModule extends PagurusModule {
     return null;
   }
 
-  Future<bool> _ask(_Page page, Map<String, Object?> what) {
+  Future<bool> _ask(_Page page, Map<String, Object?> what, {Duration? within}) {
     final n = ++_n;
     final answer = page.waiting[n] = Completer<bool>();
     page.send({'n': n, ...what});
-    return answer.future.timeout(_answerTime, onTimeout: () {
+    // (without a limit: until it answers or goes)
+    if (within == null) return answer.future;
+    return answer.future.timeout(within, onTimeout: () {
       page.waiting.remove(n);
       return false;
     });
@@ -191,16 +194,17 @@ class PushModule extends PagurusModule {
     }));
   }
 
-  Future<bool> _offerMessage(String text, Map<String, Object?> notification) async {
+  Future<bool> _offerMessage(String text, Map<String, Object?> notification, int until) async {
     final page = _listening('push');
     if (page == null) return false;
     final url = _address(notification.remove('navigate'));
     return _ask(page, {
       'push': {
         'text': text,
+        'until': until,
         'notification': {...notification, 'url': ?url},
       },
-    });
+    }, within: _answerTime);
   }
 
   @override

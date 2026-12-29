@@ -206,6 +206,30 @@ const steps = {
 		await until('the page has it', async () => (await log()).includes('In front: "front"'));
 		await absent('front', APP, 3000);
 	},
+	async 'in front, the page too busy: the system shows it, and the page does not after'() {
+		page.eval(`{const end = Date.now() + 6000; while (Date.now() < end);}`).catch(() => {});
+		await sleep(500);
+		await push(mine, 'busy');
+		await shown('busy');
+		await sleep(6000);
+		assert.doesNotMatch(await log(), /"busy"/);
+		await d.tapNotification('busy');
+		await until('the tap', async () => (await log()).includes('Tapped: "busy"'));
+	},
+	async 'the permission taken away and given back: the same address, and what came between is gone'() {
+		if (android < 33) return;
+		await d.home();
+		await allow(APP, false);
+		await push(mine, 'not allowed');
+		await open();
+		assert.equal(await page.eval(`${el('subscription')}.value`), '');
+		await d.home();
+		await allow(APP);
+		await open();
+		assert.deepEqual(await subscription(), mine);
+		await absent('not allowed', APP, 3000);
+		assert.doesNotMatch(await log(), /not allowed/);
+	},
 	async 'in the background: the system shows it, with the app\'s icon, colour and channel'() {
 		await d.home();
 		await sleep(1000);

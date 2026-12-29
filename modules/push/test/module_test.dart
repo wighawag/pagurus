@@ -137,14 +137,14 @@ void main() {
   });
 
   test('a message in front: the page takes it, or the system shows it', () async {
-    Future<bool> message() => backend.onMessage!('text', {'title': 'T', 'navigate': 'https://evil.example/'});
+    Future<bool> message() => backend.onMessage!('text', {'title': 'T', 'navigate': 'https://evil.example/'}, 5);
     expect(await message(), isFalse); // no page
     final p = await open();
     p.send({'listen': ['push']});
     await Future<void>.delayed(const Duration(milliseconds: 50));
     final taken = message();
     final m = await p.next((m) => m.containsKey('push'));
-    expect(m['push'], {'text': 'text', 'notification': {'title': 'T'}});
+    expect(m['push'], {'text': 'text', 'until': 5, 'notification': {'title': 'T'}});
     p.send({'n': m['n'], 'ok': true});
     expect(await taken, isTrue);
     expect(await message(), isFalse); // it did not answer in time
