@@ -105,10 +105,16 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
     final t0 = DateTime.now();
     try {
       final app = jsonDecode(await rootBundle.loadString('assets/pagurus/app.json')) as Map<String, Object?>;
+      final color = app['color'] as String?;
+      final appInfo = AppInfo(
+        name: app['name'] as String? ?? 'pagurus',
+        color: color == null ? null : 0xFF000000 | int.parse(color.substring(1), radix: 16),
+        website: app['website'] as String?,
+      );
       setState(() {
         _title = app['name'] as String? ?? 'pagurus';
-        final color = app['color'] as String?;
-        if (color != null) _background = Color(0xFF000000 | int.parse(color.substring(1), radix: 16));
+        // (Linux and Android have it in their own project files, for the start only)
+        if (color != null && !Platform.isLinux && !Platform.isAndroid) _background = Color(appInfo.color!);
       });
       if (Platform.isIOS) {
         // the status bar is over the background: its text has to be readable there
@@ -170,6 +176,7 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
           pageOrigin: server.origin,
           platform: platform,
           log: (m) => debugPrint('[${r.entry.id}] $m'),
+          app: appInfo,
         );
         try {
           final module = r.entry.create();

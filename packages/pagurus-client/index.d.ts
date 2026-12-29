@@ -49,3 +49,61 @@ export function moduleEndpoint(moduleId: string, name: string): Promise<string>;
 export function authHeaders(): Record<string, string>;
 export function connectJsonRpc(wsUrl: string): Promise<JsonRpcProvider>;
 export function httpJsonRpc(url: string): JsonRpcProvider;
+
+export type PushSupportReason =
+	/** the app was built without the push module */
+	| 'not-in-this-app'
+	/** pagurus has no push on this platform yet */
+	| 'not-on-this-platform'
+	/** the device has no push service (Android: neither Google Play services nor a UnifiedPush app) */
+	| 'no-push-service'
+	/** this build has no right to push (Apple, Windows) */
+	| 'not-signed'
+	/** the push module did not start */
+	| 'failed';
+
+/** What a message shows. Untrusted, `data` above all. */
+export interface PushedNotification {
+	title: string;
+	body?: string;
+	tag?: string;
+	silent?: boolean;
+	/** Where it leads, always on the page's own origin; absent when it leads nowhere in this app. */
+	url?: string;
+	data?: unknown;
+}
+
+export interface PushRegistration {
+	/** As a service worker registration's. `subscribe()` is what asks for the permission. */
+	readonly pushManager: PushManager;
+	/** When messages arrive: with the app closed too, only while it runs, or never. The latest known. */
+	readonly support: {when: 'closed' | 'running' | 'none'; reason?: PushSupportReason; message?: string};
+	/** As `Notification.permission`. The latest known. */
+	readonly permission: NotificationPermission;
+	/**
+	 * A notification was tapped: go to `url`. One tapped before the page listened
+	 * comes when it does. The page's address is not changed for it. `timestamp` is
+	 * the notification's: when it came, unless the message gives another.
+	 */
+	onClick(listener: (click: {url?: string; data?: unknown; timestamp?: number}) => void): () => void;
+	/**
+	 * A message while the app is in front, for the page to show. The system shows
+	 * it when there is no listener, or when one throws.
+	 */
+	onPush(listener: (push: {text: string; notification: PushedNotification}) => void): () => void;
+	/**
+	 * The support, the permission or the subscription changed by itself. With
+	 * `oldSubscription`, the system replaced that one: register the one
+	 * `getSubscription()` gives now with your server, or none when it is null (the
+	 * user ended it). It comes again until a listener has returned, or its promise
+	 * has resolved.
+	 */
+	onChange(listener: (change: {oldSubscription?: PushSubscriptionJSON}) => void | Promise<void>): () => void;
+}
+
+/**
+ * Push notifications in the app, shaped like a browser's service worker
+ * registration. Undefined in a browser. In an app it always answers, with
+ * `support.when` `none` and the reason when there is no push.
+ */
+export function pushRegistration(): Promise<PushRegistration | undefined>;

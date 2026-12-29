@@ -7,8 +7,9 @@ Packages a built web app as a Flutter app: a WebView on a loopback origin, with 
 On NixOS, run the Flutter and Dart commands inside `nix-shell shell.nix`.
 
 - `flutter test` and `flutter analyze` in `packages/pagurus_runtime`; `dart analyze` and `dart test` in `packages/pagurus_cli`.
-- `node --test packages/pagurus-client/`.
+- `node --test packages/pagurus-client/index.test.mjs` (a folder there runs no test).
 - For a change to the shell or to what `pagurus build` generates: `node e2e/run.mjs linux` (in `shell.nix`), and the `apps` workflow for macOS, iOS and Windows.
+- For a change to `modules/push`: `flutter analyze` and `flutter test` there, and its end to end test on an emulator (`e2e/run.mjs`, whose header says what it needs).
 - For a change to signing in, or to what the shell serves: the end to end test of `examples/hello-sign-in` (`e2e.mjs`, whose header says what it needs).
 
 ## Shipping

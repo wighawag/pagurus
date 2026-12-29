@@ -232,6 +232,11 @@ Future<void> _writeAssets(PagurusConfig cfg, String platform, String work, Strin
 
   final icon = cfg.icon ?? cfg.maskableIcon;
   if (icon != null) File(icon).copySync(p.join(assets.path, 'icon.png'));
+  // what a notification shows of the app: a shape
+  final shape = cfg.monochromeIcon;
+  if (shape != null && modules.any((m) => m.meta['notifications'] == true)) {
+    File(shape).copySync(p.join(assets.path, 'notification.png'));
+  }
 
   File(p.join(assets.path, 'app.json')).writeAsStringSync(const JsonEncoder.withIndent('  ').convert({
     'id': cfg.id,
@@ -242,8 +247,8 @@ Future<void> _writeAssets(PagurusConfig cfg, String platform, String work, Strin
     'fallback': cfg.fallback,
     'startPath': cfg.startPath,
     'webviewDebug': cfg.webviewDebug,
-    // (Linux and Android have it in their own project files, for the start only)
-    if (const ['ios', 'macos', 'windows'].contains(platform)) 'color': cfg.color,
+    'color': cfg.color,
+    'website': cfg.website,
     'appLinks': [if (platform == 'android') ...cfg.androidAppLinks.map((l) => '$l')],
     'modules': {
       for (final m in modules) m.decl.id: {'package': m.decl.package, 'config': m.decl.config},

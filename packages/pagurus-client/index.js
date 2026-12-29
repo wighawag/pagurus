@@ -217,3 +217,220 @@ export function systemBrowser() {
 		},
 	};
 }
+
+const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+function bytesOf(source) {
+	if (typeof source === 'string') {
+		const raw = atob(source.replace(/-/g, '+').replace(/_/g, '/'));
+		return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+	}
+	return ArrayBuffer.isView(source)
+		? new Uint8Array(source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength))
+		: new Uint8Array(source.slice(0));
+}
+
+let pushPromise;
+
+/**
+ * Push notifications in the app, shaped like a browser's service worker
+ * registration (docs/push-interface.md in the pagurus repository). Undefined in
+ * a browser. In an app it always answers, with `support.when` `none` and the
+ * reason when there is no push.
+ */
+export function pushRegistration() {
+	return (pushPromise ??= shell() ? openPush() : Promise.resolve(undefined));
+}
+
+async function openPush() {
+	// what the module last said
+	let state = {support: {when: 'none'}, permission: 'default', current: null, old: null, now: null};
+	const listeners = {click: new Set(), push: new Set(), change: new Set()};
+	let socket;
+	let url;
+	let lastId = 0;
+	const calls = new Map();
+
+	const none = (reason, message) => {
+		state = {...state, support: {when: 'none', reason, ...(message ? {message} : {})}};
+	};
+	const send = (message) => {
+		if (socket?.readyState !== 1) return false;
+		socket.send(JSON.stringify(message));
+		return true;
+	};
+	const listen = () => send({listen: ['click', 'push'].filter((kind) => listeners[kind].size > 0)});
+
+	/** Every listener, and whether all went well. */
+	async function tell(kind, what) {
+		let ok = listeners[kind].size > 0;
+		for (const listener of [...listeners[kind]]) {
+			try {
+				await listener(what);
+			} catch (e) {
+				ok = false;
+				console.error(`pagurus: a ${kind} listener failed`, e);
+			}
+		}
+		return ok;
+	}
+
+	/** A link of a message is only ever one of this page's origin: the module checks it, and so does the page. */
+	const own = (address) => {
+		try {
+			return address && new URL(address).origin === location.origin ? {url: address} : {};
+		} catch {
+			return {};
+		}
+	};
+
+	const known = () => JSON.stringify([state.support, state.permission, state.current]);
+	let seen = known();
+	let telling = false;
+	async function tellChange() {
+		if (telling) return;
+		const {old, now} = state;
+		// what the page has just asked for itself is no news to it
+		const changed = known() !== seen && calls.size === 0;
+		seen = known();
+		if (listeners.change.size === 0 || (!old && !changed)) return;
+		telling = true;
+		const ok = await tell('change', old ? {oldSubscription: {endpoint: old.endpoint, expirationTime: null, keys: old.keys}} : {});
+		telling = false;
+		// (`now` is what the page saw: the module knows whether there is more since)
+		if (ok && old) send({told: now});
+		else if (known() !== seen) tellChange();
+	}
+
+	function onMessage(message) {
+		if (message.state) {
+			state = message.state;
+			tellChange();
+		} else if (message.click) {
+			const {url, ...rest} = message.click;
+			tell('click', {...rest, ...own(url)}).then((ok) => send({n: message.n, ok}));
+		} else if (message.push) {
+			const {url, ...shown} = message.push.notification;
+			tell('push', {text: message.push.text, notification: {...shown, ...own(url)}}).then((ok) => send({n: message.n, ok}));
+		} else if (calls.has(message.id)) {
+			const {resolve, reject} = calls.get(message.id);
+			calls.delete(message.id);
+			if (message.error) reject(new DOMException(message.error.message, message.error.name));
+			else resolve();
+		}
+	}
+
+	/** Resolves with the module's first state, and connects again whenever the system closes the socket. */
+	function connect() {
+		return new Promise((resolve, reject) => {
+			const ws = new WebSocket(url);
+			ws.onmessage = (event) => {
+				const message = JSON.parse(event.data);
+				if (socket !== ws) {
+					socket = ws;
+					listen();
+				}
+				onMessage(message);
+				resolve();
+			};
+			ws.onclose = () => {
+				reject(new Error('the push module does not answer'));
+				if (socket === ws) socket = undefined;
+				for (const {reject} of calls.values()) reject(new DOMException('the push module went away', 'AbortError'));
+				calls.clear();
+				setTimeout(() => connect().catch(() => {}), 1000);
+			};
+		});
+	}
+
+	function call(what) {
+		return new Promise((resolve, reject) => {
+			const id = ++lastId;
+			calls.set(id, {resolve, reject});
+			if (!send({id, ...what})) {
+				calls.delete(id);
+				reject(new DOMException('the push module does not answer', 'AbortError'));
+			}
+		});
+	}
+
+	function subscription() {
+		const {current} = state;
+		if (!current) return null;
+		const {endpoint, keys, key} = current;
+		return {
+			endpoint,
+			expirationTime: null,
+			options: {userVisibleOnly: true, applicationServerKey: bytesOf(key).buffer},
+			getKey: (name) => (keys[name] ? bytesOf(keys[name]).buffer : null),
+			toJSON: () => ({endpoint, expirationTime: null, keys: {...keys}}),
+			async unsubscribe() {
+				if (state.current?.endpoint !== endpoint) return false;
+				await call({do: 'unsubscribe'});
+				return true;
+			},
+		};
+	}
+
+	const on = (kind) => (listener) => {
+		// (one of its own, so that the same function can listen twice)
+		const own = (what) => listener(what);
+		listeners[kind].add(own);
+		if (kind === 'change') tellChange();
+		else if (listeners[kind].size === 1) listen();
+		return () => {
+			listeners[kind].delete(own);
+			if (kind !== 'change' && listeners[kind].size === 0) listen();
+		};
+	};
+
+	try {
+		const {modules} = await manifest();
+		const module = Object.values(modules).find((m) => m.package === 'pagurus_push');
+		if (!module) none('not-in-this-app', 'the app was built without the push module');
+		else if (module.status !== 'running') none('failed', module.error);
+		else {
+			url = `${module.endpoints.ws}?token=${encodeURIComponent(shell().token)}`;
+			await connect();
+			seen = known();
+		}
+	} catch (e) {
+		none('failed', e instanceof Error ? e.message : String(e));
+	}
+
+	return {
+		get support() {
+			return state.support;
+		},
+		get permission() {
+			return state.permission;
+		},
+		pushManager: {
+			async subscribe({applicationServerKey} = {}) {
+				if (state.support.when === 'none') {
+					throw new DOMException(state.support.message ?? 'no push notifications here', 'NotSupportedError');
+				}
+				let key;
+				try {
+					key = bytesOf(applicationServerKey);
+				} catch {}
+				if (key?.length !== 65 || key[0] !== 4) {
+					throw new DOMException('applicationServerKey must be a P-256 public key', 'InvalidAccessError');
+				}
+				await call({do: 'subscribe', key: base64url(key)});
+				const got = subscription();
+				if (!got) throw new DOMException('the subscription was ended meanwhile', 'AbortError');
+				return got;
+			},
+			async getSubscription() {
+				return subscription();
+			},
+			async permissionState() {
+				return state.permission === 'default' ? 'prompt' : state.permission;
+			},
+		},
+		onClick: on('click'),
+		onPush: on('push'),
+		onChange: on('change'),
+	};
+}

@@ -87,6 +87,8 @@ class PagurusConfig {
     required this.idWasDerived,
     required this.icon,
     required this.maskableIcon,
+    required this.monochromeIcon,
+    required this.website,
     required this.color,
     required this.startPath,
     required this.platforms,
@@ -111,6 +113,12 @@ class PagurusConfig {
   /// PNG files for the launcher: `icon` as it is, `maskableIcon` to be cropped.
   final String? icon;
   final String? maskableIcon;
+
+  /// A PNG of which only the shape is used, for notifications.
+  final String? monochromeIcon;
+
+  /// The origin of the app's website, when it has a public one.
+  final String? website;
 
   /// `#rrggbb`, behind the icon and on the launch screen.
   final String? color;
@@ -221,6 +229,10 @@ class PagurusConfig {
           'Choose the id it will keep for good, a domain of yours turned round: "appId": "com.example.game" in '
           '${p.join(app.root, 'src', 'web-config.json')}, or "id" in $file');
     }
+    final chosenSite = raw['website'] as String?;
+    if (chosenSite != null && !RegExp(r'^https://[a-z0-9-]+(\.[a-z0-9-]+)+$').hasMatch(chosenSite)) {
+      throw ConfigError('$file: website: "$chosenSite" must be an https origin, without a path or a slash at the end: https://game.example.com');
+    }
     // The page a sign-in comes back to (@etherplay/connect), when the build has it.
     final website = app.website;
     final defaultLinks = [
@@ -250,6 +262,8 @@ class PagurusConfig {
       idWasDerived: chosenId == null,
       icon: png(raw['icon']) ?? app.icon('any'),
       maskableIcon: png(raw['maskableIcon']) ?? (raw['icon'] == null ? app.icon('maskable') : null),
+      monochromeIcon: png(raw['monochromeIcon']) ?? app.icon('monochrome'),
+      website: chosenSite ?? website?.toString(),
       color: app.color,
       fallback: web.containsKey('fallback')
           ? web['fallback'] as String?

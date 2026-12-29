@@ -1,0 +1,14 @@
+{
+	"$schema": "../../schema/pagurus.schema.json",
+	"id": "dev.pagurus.hello_push",
+	"version": "0.1.0+1",
+	"website": "https://hello-push.example.com",
+	"web": {"dir": "web", "build": "node keys.mjs"},
+	"modules": {
+		"push": {
+			"package": "pagurus_push",
+			"path": "../../modules/push",
+			"config": {"channelName": "Messages"}
+		}
+	}
+}

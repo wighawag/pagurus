@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Hello Push</title>
+		<base href="/" />
+		<link rel="manifest" href="manifest.webmanifest" />
+		<style>
+			body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 20px; background: #0f4c5c; color: #fff; }
+			h1 { font-size: 24px; margin: 0 0 4px; }
+			h2 { font-size: 18px; margin: 24px 0 4px; }
+			button { font: inherit; padding: 12px 18px; margin: 4px 4px 4px 0; border: 0; border-radius: 8px; background: #ffb347; color: #222; }
+			button[hidden] { display: none; }
+			textarea { width: 100%; box-sizing: border-box; height: 90px; font: 12px monospace; border: 0; border-radius: 8px; padding: 8px; }
+			ul { padding-left: 18px; margin: 0; }
+			li { margin: 6px 0; }
+			small { opacity: 0.8; }
+			#card { background: #fff; color: #222; border-radius: 8px; padding: 12px; margin: 12px 0; }
+		</style>
+	</head>
+	<body>
+		<h1>Hello Push</h1>
+		<div id="state"></div>
+		<div id="page"></div>
+		<div id="card" hidden></div>
+		<p>
+			<button id="on" hidden>Notify me</button>
+			<button id="copy" hidden>Copy the address</button>
+			<button id="off" hidden>Stop</button>
+		</p>
+		<div id="error" role="alert"></div>
+		<div id="where" hidden>
+			<h2>The address to send to</h2>
+			<textarea id="subscription" readonly></textarea>
+		</div>
+		<h2>What came</h2>
+		<ul id="log"></ul>
+		<script type="module" src="main.js"></script>
+	</body>
+</html>

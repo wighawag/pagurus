@@ -1,6 +1,6 @@
 # pagurus
 
-Package any built web app as a desktop and mobile app: a Flutter shell shows the page in a WebView, served from a fixed loopback origin, and optional native modules (an EVM chain node and an on-device LLM so far) run in the app's process and serve the page over loopback WebSocket or HTTP.
+Package any built web app as a desktop and mobile app: a Flutter shell shows the page in a WebView, served from a fixed loopback origin, and optional native modules (an EVM chain node, an on-device LLM and push notifications so far) run in the app's process and serve the page over loopback WebSocket or HTTP.
 
 Like the hermit crab it is named after, the web app stays soft and moves into a native shell, and can move to a bigger one later.
 
@@ -63,12 +63,16 @@ A WebView has none of the user's wallet extensions or sessions. `systemBrowser()
 
 On Android the answer comes back through an address of the website that opens the app: its `_etherplay_accounts.html`, found by itself when the build has that file and `canonicalURL` is a public website, or named in `android.appLinks`. The website must serve the `dist/assetlinks.json` the build wrote, as `/.well-known/assetlinks.json`. The system then opens the app with the answer, also when it was frozen (a little over a minute after the browser opens, on a Pixel 8a) or killed meanwhile, and the app asks as the website, so the wallet host needs no entry for it. Without it the answer comes back over loopback, which waits until the user returns to a frozen app and is lost with a killed one. Tried by hand on Android 17 with Firefox and Chrome, a Google sign-in included, and with the sign-in link copied to a browser that is not the default one.
 
+### Push notifications
+
+`pushRegistration()` of `@pagurus/client` is to an app what the service worker's registration is to a website: `pushManager.subscribe()` gives a standard Web Push subscription, for the server that the website has already. It takes the module `modules/push`, whose README says how. Android so far, also with the app closed, and without a Firebase project; elsewhere `support` says that there is none yet. `examples/hello-push/` is a page to try it with.
+
 ## Platforms
 
 | | WebView | tested | native modules |
 | --- | --- | --- | --- |
 | Linux | WebKitGTK 4.1 | end to end | chain, LLM |
-| Android 8+ | the system WebView | by hand, on a Pixel 8a | chain, LLM |
+| Android 8+ | the system WebView | by hand, on a Pixel 8a; push end to end, on emulators | chain, LLM, push |
 | macOS | WKWebView | end to end, macOS 15 (Apple silicon) | chain works; LLM not available |
 | Windows 10 1809+ | WebView2 | end to end, Windows Server 2025 (x64) | chain works; LLM not available |
 | iOS | WKWebView | end to end in the simulator, iOS 26.2; for an iPhone it builds, and is not tried | chain works in the simulator; LLM not available |
@@ -101,12 +105,15 @@ The oldest macOS and iOS an app runs on are those of the Flutter that builds it 
 | `packages/pagurus-client` | the page's JS client (npm package, no dependencies) |
 | `modules/evm_chain` | the native EVM chain module (Rust node from conquest spike 11) |
 | `modules/llm_litertlm` | the on-device LLM module (LiteRT-LM, OpenAI-compatible endpoint, page-driven model loading) |
+| `modules/push` | push notifications, as Web Push subscriptions (Android) |
 | `examples/hello-page` | the smallest sample: a page, its name, icon and colour |
 | `examples/hello-chain` | a sample web app using the chain |
 | `examples/hello-llm` | a sample web app loading a model and asking it a question |
 | `examples/hello-sign-in` | a sample web app signing in through the user's browser |
+| `examples/hello-push` | a sample web app with notifications, and a script that sends them |
 | `e2e` | the end to end test of a packaged app |
 | `schema/pagurus.schema.json` | the config schema |
+| `docs/push-interface.md` | what the page gets for push, and how each platform answers |
 | `docs/adr/` | the decisions |
 | `docs/publishing.md` | what the stores and signing need: accounts, costs, rules |
 | `docs/conquest.md` | what conquest needs to adopt pagurus |

@@ -35,6 +35,8 @@ jobs:
       - run: node e2e/run.mjs macos --shots shots
       - run: node e2e/run.mjs macos examples/hello-chain --shots shots
         if: success() || failure()
+      - run: node e2e/run.mjs macos examples/hello-push --shots shots
+        if: success() || failure()
       - name: the website, as an app
         if: env.SITE != '' && (success() || failure())
         shell: bash
@@ -51,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJSON(inputs.site != '' && '["examples/hello-page", "examples/hello-chain", "site-app"]' || '["examples/hello-page", "examples/hello-chain"]') }}
+        app: ${{ fromJSON(inputs.site != '' && '["examples/hello-page", "examples/hello-chain", "examples/hello-push", "site-app"]' || '["examples/hello-page", "examples/hello-chain", "examples/hello-push"]') }}
     runs-on: macos-15
     timeout-minutes: 50
     steps:
@@ -87,6 +89,8 @@ jobs:
         with: {version: '${{ env.FLUTTER }}'}
       - run: node e2e/run.mjs windows --shots shots
       - run: node e2e/run.mjs windows examples/hello-chain --shots shots
+        if: success() || failure()
+      - run: node e2e/run.mjs windows examples/hello-push --shots shots
         if: success() || failure()
       - name: the website, as an app
         if: env.SITE != '' && (success() || failure())
