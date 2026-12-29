@@ -38,7 +38,7 @@ if (push && push.support.when !== 'none') {
 
 - **Listen early**, at each start: a tapped notification's address comes to `onClick`, and nowhere else.
 - **`onChange` with an `oldSubscription`**: the system gave the app a new address, so the server has to be told, or nothing arrives any more. It comes again until a listener has succeeded. When `getSubscription()` is then null, the user ended it in their push app, or removed the only one: leave it off.
-- **With `@push-notification/client`**, `enable()` does not throw: look at the store's `error` after it, and throw. Give it the `senders` the old subscription had (in `list()`, under the SHA-256 of its endpoint), or every sender is accepted again. Only the account that is signed in can be registered again: another one notified on the same phone has to sign in
+- **With `@push-notification/client`**, `enable()` does not throw: look at the store's `error` after it, and throw. Give it the `senders` the old subscription had (in `list()`, under the SHA-256 of its endpoint), or every sender is accepted again. Only the account that is signed in can be registered again: another one notified on the same phone has to sign in and turn them on again.
 - **The website's addresses are the app's.** Name the website with `canonicalURL` in `src/web-config.json` or `website` in `pagurus.json`. Then a message that leads to `https://game.example.com/room/7` opens `/room/7` in the app. One that leads to any other site only opens the app.
 - **The icon** in the status bar is the `monochrome` one of the web manifest (a PNG, only its shape is drawn), else a bell.
 

@@ -112,7 +112,10 @@ class PushPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler
     }
 
     private fun permission(): String {
-        if (Notifier(context).allowed) return "granted"
+        if (Notifier(context).allowed) {
+            push.store.refusedOnce = false // allowed since, in the settings
+            return "granted"
+        }
         val a = activity
         if (Build.VERSION.SDK_INT < 33 || hasPermission()) return "denied" // switched off in the settings
         return if (push.store.refusedOnce && a != null && !mayAskAgain(a)) "denied" else "default"

@@ -88,7 +88,7 @@ export interface PushRegistration {
 	onClick(listener: (click: {url?: string; data?: unknown; timestamp?: number}) => void): () => void;
 	/**
 	 * A message while the app is in front, for the page to show. The system shows
-	 * it when there is no listener, or when one throws.
+	 * it when there is no listener, or when one throws before it returns.
 	 */
 	onPush(listener: (push: {text: string; notification: PushedNotification}) => void): () => void;
 	/**

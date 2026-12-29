@@ -70,7 +70,7 @@ class Notifier(private val context: Context) {
     /**
      * What several of them fold into; Android shows it from the second one on. A
      * tap on it, folded, leads where its last message does ([tap]): some versions
-     * open it then rather than unfold it. (It does not cancel itself: that takes
+     * open it then rather than unfold it. (Also when that one was swiped away since. It does not cancel itself: that takes
      * all of them away.)
      */
     private fun group(tap: PendingIntent?) = NotificationCompat.Builder(context, CHANNEL)
