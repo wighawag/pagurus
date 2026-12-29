@@ -48,7 +48,7 @@ A Web Push message in `aes128gcm` (RFC 8291) with VAPID (RFC 8292). In the older
 
 The text is `{"web_push": 8030, "notification": {...}}`, the older `{title, options}`, or plain text. Used: `title`, `body`, `navigate`, `tag` (replaces the one shown with the same tag), `renotify`, `silent`, `timestamp`, `data`. Not used: `icon`, `image`, `badge`, `actions`, `vibrate`. An image would have to be fetched from an address in the message.
 
-**410 for a new address.** For some seconds after it was made, one or another of Google's machines answers 410 for an address that works (seen on an emulator, up to 8 seconds, for an app removed and installed again). A server that forgets a subscription at 410 should not do so for one it has just been given.
+**410 for a new address.** For some seconds after it was made, one or another of Google's machines answers 410 for an address that works (seen on an emulator, up to 8 seconds, most often for an app removed and installed again). A server that forgets a subscription at 410 should not do so for one it has just been given.
 
 ## On the phone
 
@@ -67,4 +67,4 @@ The text is `{"web_push": 8030, "notification": {...}}`, the older `{title, opti
 
 ## Tests
 
-`flutter test` here (the module and its addresses), the Kotlin unit tests (`./gradlew :pagurus_push:testDebugUnitTest` in the `.pagurus/app/android` of an app built with the module; with the Nix shell also `--project-cache-dir=<a folder you can write>`), and `e2e/run.mjs`, which runs `examples/hello-push` on an emulator with real messages: refused, in front, in the background, closed, asleep, restarted, updated, force-stopped, unsubscribed, uninstalled, two apps, and a UnifiedPush app that comes and goes. `e2e/push-server.mjs` does it with [push-notification-server](https://github.com/wighawag/push-notification-server) and its client, for two accounts. Run on Android 11, 15 and 17 (emulators).
+`flutter test` here (the module and its addresses), the Kotlin unit tests (`./gradlew :pagurus_push:testDebugUnitTest` in the `.pagurus/app/android` of an app built with the module; with the Nix shell also `--project-cache-dir=<a folder you can write>`), and `e2e/run.mjs`, which runs `examples/hello-push` on an emulator with real messages: refused, in front, in the background, closed, asleep, restarted, updated, force-stopped, unsubscribed, uninstalled, two apps, and a UnifiedPush app that comes and goes. `e2e/push-server.mjs` does it with [push-notification-server](https://github.com/wighawag/push-notification-server) and its client, for two accounts. Run on Android 12 and 17 (emulators).

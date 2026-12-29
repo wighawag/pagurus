@@ -182,7 +182,12 @@ const steps = {
 	},
 	async 'allowed, switched off in the settings, refused: denied'() {
 		if (android < 33) return;
+		await d.adb('uninstall', APP); // nothing remembered
+		await d.adb('install', apk('one'));
+		await allow(APP);
+		await open();
 		await allow(APP, false); // (this ends the app)
+		await d.sh(`pm set-permission-flags ${APP} android.permission.POST_NOTIFICATIONS user-set`); // as the settings do
 		await open();
 		await press('on');
 		await d.tapText(/^Don.t allow$/);
