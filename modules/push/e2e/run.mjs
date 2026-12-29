@@ -332,15 +332,20 @@ const steps = {
 		const token = await d.sh(`sqlite3 /data/data/${APP}/databases/unifiedpush-connector "select * from tokens"`);
 		const uuid = /[0-9a-f]{8}-[0-9a-f-]{27}/.exec(token)?.[0];
 		assert.ok(uuid, `no token in ${token}`);
+		const before = (await log()).split('The system changed the address').length - 1;
 		await d.sh(`am broadcast -a org.unifiedpush.android.connector.NEW_ENDPOINT -p ${APP} --es token ${uuid} --es endpoint https://push.example/changed`);
-		await until('told', async () => (await log()).includes('The system changed the address'));
+		const times = async () => (await log()).split('The system changed the address').length - 1;
+		await until('told', async () => (await times()) === before + 1);
 		assert.equal((await subscription()).endpoint, 'https://push.example/changed');
 		await sleep(6000); // (the WebView writes the page's storage down late)
-		// the next start asks again, and gets what Google really has
+		// the next start asks again, once there is a network, and gets what Google really has
 		await d.kill(APP);
+		await d.sh('svc wifi disable; svc data disable');
 		await open();
-		await until('the real one', async () => (await subscription()).endpoint === mine.endpoint);
-		await until('told again', async () => (await log()).split('The system changed the address').length === 3);
+		await sleep(3000);
+		await d.sh('svc wifi enable; svc data enable');
+		await until('the real one', async () => (await subscription()).endpoint === mine.endpoint, 90_000);
+		await until('told again', async () => (await times()) === before + 2);
 	},
 	async 'two apps on one phone'() {
 		await d.adb('install', apk('two'));

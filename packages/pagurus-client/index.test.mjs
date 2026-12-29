@@ -154,6 +154,10 @@ test('push: the page and the module', async () => {
 	const before = [got.length, socket.sent.length];
 	socket.says({n: 6, push: {text: '{}', until: Date.now() - 1, notification: {title: 'late'}}});
 	await settle();
+	globalThis.document = {hidden: true};
+	socket.says({n: 7, push: {text: '{}', until: Date.now() + 1000, notification: {title: 'left'}}});
+	await settle();
+	delete globalThis.document;
 	assert.deepEqual([got.length, socket.sent.length], before);
 
 	// the socket goes away: a new one, which knows what the page listens to

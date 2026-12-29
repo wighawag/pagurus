@@ -32,6 +32,10 @@ class Push(private val context: Context) {
     private var waiting: Waiting? = null
     private val tooLate = Runnable { fail("AbortError", "the push service did not answer") }
 
+    private val againAfter = listOf(5_000L, 30_000L, 120_000L)
+    private var renewals = 0
+    private val again = Runnable { askForCurrent() }
+
     val available: Boolean get() = UnifiedPush.getDistributors(context).isNotEmpty()
 
     private fun installed(s: Subscription) = s.distributor in UnifiedPush.getDistributors(context)
@@ -95,6 +99,7 @@ class Push(private val context: Context) {
     }
 
     private fun finished() {
+        main.removeCallbacks(again)
         main.removeCallbacks(tooLate)
         waiting = null
     }
@@ -111,6 +116,11 @@ class Push(private val context: Context) {
      * uninstalled is noticed here too.
      */
     fun renew() {
+        renewals = 0
+        askForCurrent()
+    }
+
+    private fun askForCurrent() {
         val now = store.current ?: return
         if (waiting != null) return
         if (!installed(now)) {
@@ -135,8 +145,15 @@ class Push(private val context: Context) {
     }
 
     fun onFailed(reason: String) {
-        // A renewal, often offline: what we have is kept, and the next start asks again.
-        val w = waiting ?: return
+        val w = waiting
+        if (w == null) {
+            // A renewal, often offline: what we have is kept, and asked for again
+            // a few times while the app runs, then at the next start.
+            val wait = againAfter.getOrNull(renewals++) ?: return
+            main.removeCallbacks(again)
+            main.postDelayed(again, wait)
+            return
+        }
         if (reason == "INTERNAL_ERROR" && !w.retried) {
             w.retried = true
             main.postDelayed({ if (waiting === w) ask(w.vapid) }, 1_000)

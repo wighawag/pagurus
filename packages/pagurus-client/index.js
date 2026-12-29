@@ -267,6 +267,7 @@ async function openPush() {
 	 * for nobody's page to load, or the module takes it for lost).
 	 */
 	async function tell(kind, what) {
+		if (listeners[kind].size === 0) return false;
 		let failed = 0;
 		const told = [...listeners[kind]].map(async (listener) => {
 			try {
@@ -278,7 +279,7 @@ async function openPush() {
 		});
 		if (kind === 'change') {
 			await Promise.all(told);
-			return told.length > 0 && failed === 0;
+			return failed === 0;
 		}
 		await new Promise((resolve) => setTimeout(resolve));
 		return failed < told.length;
@@ -320,7 +321,8 @@ async function openPush() {
 			tell('click', {...rest, ...own(url)}).then((ok) => send({n: message.n, ok}));
 		} else if (message.push) {
 			// The page was busy, and by now the system shows it: once is enough.
-			if (Date.now() >= message.push.until) return;
+			// Or the user has just left: the system will.
+			if (Date.now() >= message.push.until || globalThis.document?.hidden) return;
 			const {url, ...shown} = message.push.notification;
 			tell('push', {text: message.push.text, notification: {...shown, ...own(url)}}).then((ok) => send({n: message.n, ok}));
 		} else if (calls.has(message.id)) {
