@@ -130,7 +130,10 @@ class PageServer {
   Future<_Answer> _whoAnswers() async {
     final asked = _asked = List.generate(16, (_) => _random.nextInt(256).toRadixString(16)).join('-');
     _heard = false;
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 1);
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 1)
+      // (one from the environment would answer for itself)
+      ..findProxy = (_) => 'DIRECT';
     try {
       final req = await client.head('127.0.0.1', port, '/__pagurus/client.js');
       req.headers.set('x-pagurus-asked', asked);
