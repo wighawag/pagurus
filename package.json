@@ -1,6 +1,6 @@
 {
 	"name": "@pagurus/cli",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"description": "Package any built web app as a desktop and mobile app, in a WebView on its own origin.",
 	"license": "MIT",
 	"type": "module",
