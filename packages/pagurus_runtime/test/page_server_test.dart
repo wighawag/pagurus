@@ -72,6 +72,19 @@ void main() {
     expect((await send('GET', '/__pagurus/client.js')).$1, 200);
   });
 
+  test('another program on the port is not taken for this one', () async {
+    await server.listener!.close(force: true);
+    // it answers everything, as a page server would
+    final other = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+    other.listen((req) => req.response
+      ..write('theirs')
+      ..close());
+    await expectLater(server.ensureListening(), throwsA(isA<SocketException>()));
+    await other.close(force: true);
+    await server.ensureListening();
+    expect((await send('GET', '/__pagurus/client.js')).$2, isNot(contains('theirs')));
+  });
+
   test('serves nothing outside the web build', () async {
     final secret = File('${web.path}-secret.txt')..writeAsStringSync('private');
     addTearDown(secret.deleteSync);

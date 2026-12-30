@@ -84,7 +84,14 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
   String _title = 'pagurus';
   Color _background = const Color(0xFF111111);
   WebViewController? _controller;
+
+  /// Loads the page again where it was (Apple's systems, where it can go away).
+  Future<void> Function()? _loadAgain;
+
+  /// Another program has the page's port: the page is gone until it is free again.
+  Timer? _portTaken;
   PageServer? _server;
+  WebViewController? _view; // also while it is not shown
   final List<_Running> _modules = [];
   late final AppLifecycleListener _lifecycle;
   bool _stopped = false;
@@ -228,24 +235,57 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
           onWebResourceError: (e) {
             if (e.errorType != WebResourceErrorType.webContentProcessTerminated) return;
             _log('the page\'s process ended: loading it again');
-            // with what the shell gave it at the start, which it may have dropped
-            final again = at.replace(queryParameters: {...at.queryParametersAll, ...url.queryParametersAll});
-            unawaited(server.ensureListening().catchError((Object _) {}).then((_) => c.loadRequest(again)));
+            unawaited(_holdPort(reload: true));
           },
         ));
+        // with what the shell gave it at the start, which it may have dropped
+        _loadAgain = () => c.loadRequest(at.replace(queryParameters: {...at.queryParametersAll, ...url.queryParametersAll}));
         if (app['webviewDebug'] == true) {
           // not before iOS 16.4 and macOS 13.3
           await (c.platform as WebKitWebViewController).setInspectable(true).catchError((Object _) {});
         }
       }
-      await c.loadRequest(url);
-      setState(() {
-        _controller = c;
-        _status = 'ready';
-      });
+      _view = c;
+      if (apple) {
+        // (the port can have gone since the start: the user left meanwhile)
+        await _holdPort(reload: true);
+      } else {
+        await c.loadRequest(url);
+        setState(() => _controller = c);
+      }
     } catch (e, st) {
       _log('boot failed: $e\n$st');
       setState(() => _status = 'failed to start: $e');
+    }
+  }
+
+  /// Makes sure that this app has its page's port, on systems that may take it
+  /// from a suspended app. If another program has it, the page goes: its origin
+  /// would be that program's, with everything the app keeps under it. It comes
+  /// back when the port does.
+  Future<void> _holdPort({bool reload = false}) async {
+    final server = _server;
+    final c = _view;
+    if (server == null || _stopped) return;
+    try {
+      await server.ensureListening();
+      if (c == null || (_portTaken == null && !reload)) return;
+      await _loadAgain?.call();
+      if (_portTaken != null) _log('the port is free again');
+      _portTaken?.cancel();
+      _portTaken = null;
+      if (mounted) setState(() => _controller = c);
+    } on SocketException catch (e) {
+      // (before there is a page, its start is what checks)
+      if (c == null || _portTaken != null) return;
+      _log('another program has the port of the page, which is closed: ${e.message}');
+      _portTaken = Timer.periodic(const Duration(seconds: 3), (_) => unawaited(_holdPort()));
+      if (!mounted) return;
+      setState(() {
+        _controller = null;
+        _status = 'Another app is using the connection this one needs. Close it, and this one goes on by itself.';
+      });
+      await c.loadRequest(Uri.parse('about:blank'));
     }
   }
 
@@ -287,6 +327,7 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
   Future<void> _stopAll() async {
     if (_stopped) return;
     _stopped = true;
+    _portTaken?.cancel();
     await _links?.cancel();
     for (final r in _modules) {
       try {
@@ -307,7 +348,7 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
         }
       case AppLifecycleState.resumed:
         if (Platform.isIOS) {
-          unawaited(_server?.ensureListening().catchError((Object e) => _log('cannot listen again: $e')));
+          unawaited(_holdPort());
         }
         for (final r in _modules) {
           unawaited(r.module?.resume());
