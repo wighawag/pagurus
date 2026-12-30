@@ -14,6 +14,8 @@ In `pagurus.json`:
 }
 ```
 
+With `@pagurus/cli` from npm (0.3.0 or later), which has no modules in it, name the repository in the place of `path`: `"git": {"url": "https://github.com/wighawag/pagurus", "path": "modules/push", "ref": "@pagurus/cli@0.3.0"}`. The page needs `@pagurus/client` 0.3.0 or later.
+
 In the page:
 
 ```js
@@ -67,4 +69,6 @@ The text is `{"web_push": 8030, "notification": {...}}`, the older `{title, opti
 
 ## Tests
 
-`flutter test` here (the module and its addresses), the Kotlin unit tests (`./gradlew :pagurus_push:testDebugUnitTest` in the `.pagurus/app/android` of an app built with the module; with the Nix shell also `--project-cache-dir=<a folder you can write>`), and `e2e/run.mjs`, which runs `examples/hello-push` on an emulator with real messages: refused, in front, in the background, closed, asleep, restarted, updated, force-stopped, unsubscribed, uninstalled, two apps, and a UnifiedPush app that comes and goes. `e2e/push-server.mjs` does it with [push-notification-server](https://github.com/wighawag/push-notification-server) and its client, for two accounts. Run on Android 12 and 17 (emulators).
+`flutter test` here (the module and its addresses), the Kotlin unit tests (`./gradlew :pagurus_push:testDebugUnitTest` in the `.pagurus/app/android` of an app built with the module; with the Nix shell also `--project-cache-dir=<a folder you can write>`), and `e2e/run.mjs`, which runs `examples/hello-push` on an emulator with real messages: refused, in front, in the background, closed, asleep, restarted, updated, force-stopped, unsubscribed, uninstalled, two apps, and a UnifiedPush app that comes and goes. `e2e/push-server.mjs` does it with [push-notification-server](https://github.com/wighawag/push-notification-server) and its client, for two accounts. The first runs on Android 12 and 17 emulators.
+
+On a real phone, a Pixel 8a, by hand with `examples/hello-push` in a build slightly older than the release: messages came within seconds each time: with the app closed, with it in the background, and with the phone locked. Four sent over a night, with the phone in full Doze, did too.

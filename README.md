@@ -72,7 +72,7 @@ On Android the answer comes back through an address of the website that opens th
 | | WebView | tested | native modules |
 | --- | --- | --- | --- |
 | Linux | WebKitGTK 4.1 | end to end | chain, LLM |
-| Android 8+ | the system WebView | by hand, on a Pixel 8a; push end to end, on emulators | chain, LLM, push |
+| Android 8+ | the system WebView | by hand, on a Pixel 8a (push too); push also end to end, on emulators | chain, LLM, push |
 | macOS | WKWebView | end to end, macOS 15 (Apple silicon) | chain works; LLM not available |
 | Windows 10 1809+ | WebView2 | end to end, Windows Server 2025 (x64) | chain works; LLM not available |
 | iOS | WKWebView | end to end in the simulator, iOS 26.2; for an iPhone it builds, and is not tried | chain works in the simulator; LLM not available |
