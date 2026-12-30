@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -62,6 +63,7 @@ class PageServer {
   Completer<void>? _returned;
 
   HttpServer? _server;
+  static final _random = Random.secure();
 
   /// The listening socket, for a test to take away.
   @visibleForTesting
@@ -92,6 +94,11 @@ class PageServer {
   /// Listens again if the system took the socket away: iOS may, from an app it
   /// has suspended, and the app then finds its page's origin refusing every
   /// connection. Same port, so the page carries on.
+  ///
+  /// Throws a [SocketException] when the port is not to be had, since another
+  /// program has it by now. The page must then not stay: what it asks its origin
+  /// for, another page included, would come from that program, and run where the
+  /// app keeps its data.
   Future<void> ensureListening() => _checking ??= _ensureListening().whenComplete(() => _checking = null);
 
   Future<void> _ensureListening() async {
@@ -109,12 +116,20 @@ class PageServer {
     }
   }
 
+  // what only this server can have seen
+  String? _asked;
+  bool _heard = false;
+
+  /// Whether it is this server that answers on the port, and not another one.
   Future<bool> _answers() async {
+    final asked = _asked = List.generate(16, (_) => _random.nextInt(256).toRadixString(16)).join('-');
+    _heard = false;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 1);
     try {
       final req = await client.head('127.0.0.1', port, '/__pagurus/client.js');
+      req.headers.set('x-pagurus-asked', asked);
       final res = await req.close().timeout(const Duration(seconds: 1));
-      return res.statusCode == HttpStatus.ok;
+      return res.statusCode == HttpStatus.ok && _heard;
     } catch (_) {
       return false;
     } finally {
@@ -125,6 +140,7 @@ class PageServer {
   Future<void> _handle(HttpRequest req) async {
     final res = req.response;
     res.headers.set('cache-control', 'no-store');
+    if (_asked != null && req.headers.value('x-pagurus-asked') == _asked) _heard = true;
     final path = req.uri.path;
     if (path == '/__pagurus/open') return _open(req);
     if (path == '/__pagurus/return') return _return(req);

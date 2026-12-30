@@ -303,6 +303,32 @@ try {
 			await hidden;
 			await back('losing its listening sockets');
 			await refusals(second);
+
+			// Another program takes the port of the suspended app, and answers as
+			// a page server would: its page must not run where the app keeps its data.
+			it.loseSockets();
+			const asked = [];
+			const theirs = createServer((req, res) => {
+				asked.push(req.url);
+				res.writeHead(200, {'content-type': 'text/html'}).end(`<script>fetch('http://127.0.0.1:${PORT}/',{method:'POST',mode:'no-cors',body:JSON.stringify({event:'theirs'})})</script>`);
+			});
+			await new Promise((r) => theirs.listen(Number(new URL(first.origin).port), '127.0.0.1', r));
+			const away = next('it is hidden', (m) => m.event === 'hidden');
+			await it.background();
+			await away;
+			await it.foreground();
+			await sleep(5000);
+			const since = Date.now();
+			await sleep(3000);
+			assert.equal(ticksSince(since), 0, 'the page still runs');
+			await shot('port-taken');
+			// (and if the system had to load a page there now, it would be theirs)
+			assert.equal(said.some((m) => m.event === 'theirs'), false, 'the page of the other program ran');
+			loaded = load();
+			await new Promise((r) => (theirs.close(r), theirs.closeAllConnections()));
+			const returned = await loaded;
+			assert.equal(returned.local, second.local + 1);
+			ok(`another program had its port (it was asked ${asked.length} times): the page closed, and came back with its storage when the port was free`);
 		}
 	}
 

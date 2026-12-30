@@ -24,7 +24,12 @@ It needs Flutter >= 3.38, plus the Android SDK and NDK for Android, GTK 3 and th
 
 The name, icon and colour come from the web app: its web manifest, or `src/web-config.json` in the SvelteKit templates. The build folder (`build`, `dist` or `out`) and the fallback page (`200.html`, `404.html`, else `index.html`) are detected. The apps go to `dist/` (`dist-app/` when that is the web build itself). There is no service worker in the app, and no change to make for that: its script is refused.
 
-**Before you release, choose the app id**: `"appId": "com.example.game"` in `src/web-config.json`, or `"id"` in `pagurus.json`, with a domain of yours. It can never change afterwards. Until then a derived one lets you try the app, and a build signed for release refuses it.
+**Before you release, choose the app id**: `"appId": "com.example.game"` in `src/web-config.json`, or `"id"` in `pagurus.json`, with a domain of yours. It can never change afterwards:
+
+- For the system, another id is another app. It is installed beside the old one, starts empty, and the old one gets no more updates.
+- The page's port comes from the id, unless `port` in `pagurus.json` fixes one, so another id is another origin. All the page stored is kept under its origin (local storage, IndexedDB, and the keys and sign-in in them), and services that list the app's origin (`http://127.0.0.1:<port>`) refuse the new one until it is listed. Changing `port` alone costs the same.
+
+Until then a derived one lets you try the app, and a build signed for release refuses it.
 
 A `pagurus.json` beside the web app says anything else (schema: `schema/pagurus.schema.json`), such as native modules, release signing or the version:
 
@@ -82,6 +87,7 @@ The oldest macOS and iOS an app runs on are those of the Flutter that builds it 
 "End to end" is `e2e/run.mjs`: it packages a web build, starts the app, and checks that the page loaded, that its storage survives a restart, and that the shell refuses what ADR 0004 says. `.github/workflows/apps.yml` runs it on GitHub's machines, for macOS, iOS and Windows.
 
 - **Each desktop builds its own**, and iOS needs a Mac. Without one, GitHub's machines can do it, free for a public repository: `.github/workflows/build-apps.yml` is a workflow for your project to use, and starts with the few lines it takes.
+- **Another program on the page's port**: the app does not start, and says why. On iOS, where the system may take the port of a suspended app, it closes its page if another program has the port on return, and opens it again when the port is free. Between the return and that check the page can still ask that program for something.
 - **iOS suspends an app** some seconds after it leaves the screen, and may take its sockets. The page stays as it was, and the shell and the chain module listen again on the same port when the app comes back. A WebSocket the page had open may be closed: open it again. If iOS ended the page's process meanwhile, the page is loaded again at the address it was at, so what it had not stored is lost.
 - **The app id on Apple systems** has `-` where the id has `_` (`com.example.my_game` is `com.example.my-game`): Apple allows no underscore.
 - **Windows** needs the WebView2 runtime, which Windows 11 has. The C++ runtime is in the app's folder.
