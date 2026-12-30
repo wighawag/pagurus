@@ -1,0 +1,18 @@
+{
+  "id": "push",
+  "description": "Push notifications for the page, also with the app closed, as standard Web Push subscriptions. Android; on the other platforms it says that there is none yet.",
+  "platforms": ["linux", "android", "macos", "windows", "ios"],
+  "endpoints": ["ws"],
+  "notifications": true,
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "channelName": {
+        "description": "What the notifications are called in the phone's settings.",
+        "type": "string",
+        "default": "Notifications"
+      }
+    }
+  }
+}

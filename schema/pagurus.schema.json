@@ -14,6 +14,8 @@
 		"name": { "description": "Display name (launcher label, window title). Default: the name in src/web-config.json, else in the web manifest.", "type": "string" },
 		"icon": { "description": "A PNG for the launcher, relative to this file. Default: the web manifest's largest.", "type": "string" },
 		"maskableIcon": { "description": "A PNG that fills the launcher's shape and may be cropped to it (a web manifest's `maskable`).", "type": "string" },
+		"monochromeIcon": { "description": "A PNG of which only the shape is shown, for notifications (a web manifest's `monochrome`). Default: the web manifest's, else a bell.", "type": "string" },
+		"website": { "description": "The origin of the app's website: a notification's address on it leads to the same page in the app. Default: canonicalURL of src/web-config.json, when it is a public https origin.", "type": "string", "pattern": "^https://[a-z0-9-]+(\\.[a-z0-9-]+)+$" },
 		"version": { "description": "pubspec form: 1.2.3+4 (the build number is the Android versionCode).", "type": "string", "default": "0.1.0+1" },
 		"port": {
 			"description": "Fixed loopback port of the page's origin (its storage is keyed by it). Default: derived from the id.",

@@ -16,6 +16,20 @@ import 'dart:io';
 
 export 'src/loopback.dart';
 
+/// The app a module runs in.
+class AppInfo {
+  const AppInfo({this.name = 'pagurus', this.color, this.website});
+
+  final String name;
+
+  /// Its colour, as 0xAARRGGBB.
+  final int? color;
+
+  /// The origin of its website (`https://...`), when it has a public one: the
+  /// address its servers know it by, where the page's own is [ModuleContext.pageOrigin].
+  final String? website;
+}
+
 /// What the shell hands a module when it starts it.
 class ModuleContext {
   ModuleContext({
@@ -27,6 +41,7 @@ class ModuleContext {
     required this.pageOrigin,
     required this.platform,
     required this.log,
+    this.app = const AppInfo(),
   });
 
   /// The module's key in the app's `pagurus.json` (`modules.<id>`): the name
@@ -55,6 +70,8 @@ class ModuleContext {
 
   /// Log a line (to the app's stdout / logcat, prefixed with the module id).
   final void Function(String message) log;
+
+  final AppInfo app;
 }
 
 /// Where the page reaches a started module, and anything else it should know.

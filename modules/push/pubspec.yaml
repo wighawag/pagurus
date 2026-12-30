@@ -1,0 +1,27 @@
+name: pagurus_push
+description: >-
+  pagurus module: push notifications for a packaged web app, as standard Web
+  Push subscriptions the page registers with its server. Android so far.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.38.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  pagurus_module:
+    path: ../../packages/pagurus_module
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.pagurus.push
+        pluginClass: PushPlugin
