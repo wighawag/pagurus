@@ -45,7 +45,7 @@ on:
       cli:
         description: The pagurus to use
         type: string
-        default: '@pagurus/cli@0.2.0'
+        default: '@pagurus/cli@0.3.0'
       flutter:
         type: string
         default: 3.50.1

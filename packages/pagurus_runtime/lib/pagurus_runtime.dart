@@ -36,7 +36,7 @@ import 'src/page_server.dart';
 
 export 'package:pagurus_module/pagurus_module.dart';
 
-const pagurusVersion = '0.2.0';
+const pagurusVersion = '0.3.0';
 
 /// A module compiled into the app: its id (the key under `modules` in
 /// pagurus.json) and its package's factory.

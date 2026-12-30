@@ -13,7 +13,7 @@ import 'proc.dart';
 import 'windows.dart';
 
 /// The version of the npm package @pagurus/cli (package.json at the root).
-const toolVersion = '0.2.0';
+const toolVersion = '0.3.0';
 
 /// The repository pagurus runs from (its runtime, module SDK, JS client and
 /// first-party modules are referenced from here by path until they are
