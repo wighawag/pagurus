@@ -102,7 +102,14 @@ class PageServer {
   Future<void> ensureListening() => _checking ??= _ensureListening().whenComplete(() => _checking = null);
 
   Future<void> _ensureListening() async {
-    if (_server == null || await _answers()) return;
+    if (_server == null) return;
+    switch (await _whoAnswers()) {
+      case _Answer.us:
+        return;
+      case _Answer.another:
+        throw SocketException('another program answers on 127.0.0.1:$port');
+      case _Answer.nobody:
+    }
     try {
       await _server?.close(force: true);
     } catch (_) {}
@@ -120,8 +127,7 @@ class PageServer {
   String? _asked;
   bool _heard = false;
 
-  /// Whether it is this server that answers on the port, and not another one.
-  Future<bool> _answers() async {
+  Future<_Answer> _whoAnswers() async {
     final asked = _asked = List.generate(16, (_) => _random.nextInt(256).toRadixString(16)).join('-');
     _heard = false;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 1);
@@ -129,9 +135,9 @@ class PageServer {
       final req = await client.head('127.0.0.1', port, '/__pagurus/client.js');
       req.headers.set('x-pagurus-asked', asked);
       final res = await req.close().timeout(const Duration(seconds: 1));
-      return res.statusCode == HttpStatus.ok && _heard;
+      return res.statusCode == HttpStatus.ok && _heard ? _Answer.us : _Answer.another;
     } catch (_) {
-      return false;
+      return _Answer.nobody;
     } finally {
       client.close(force: true);
     }
@@ -289,6 +295,8 @@ class PageServer {
     return res.close();
   }
 }
+
+enum _Answer { us, another, nobody }
 
 String contentType(String path) {
   final ext = path.contains('.') ? path.substring(path.lastIndexOf('.') + 1).toLowerCase() : '';

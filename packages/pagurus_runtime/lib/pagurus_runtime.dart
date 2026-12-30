@@ -245,12 +245,14 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
           await (c.platform as WebKitWebViewController).setInspectable(true).catchError((Object _) {});
         }
       }
-      await c.loadRequest(url);
       _view = c;
-      setState(() {
-        _controller = c;
-        _status = 'ready';
-      });
+      if (apple) {
+        // (the port can have gone since the start: the user left meanwhile)
+        await _holdPort(reload: true);
+      } else {
+        await c.loadRequest(url);
+        setState(() => _controller = c);
+      }
     } catch (e, st) {
       _log('boot failed: $e\n$st');
       setState(() => _status = 'failed to start: $e');
@@ -264,20 +266,18 @@ class _PagurusAppState extends State<PagurusApp> with WidgetsBindingObserver {
   Future<void> _holdPort({bool reload = false}) async {
     final server = _server;
     final c = _view;
-    if (server == null || c == null || _stopped) return;
+    if (server == null || _stopped) return;
     try {
       await server.ensureListening();
-      final gone = _portTaken;
-      if (gone != null) {
-        gone.cancel();
-        _portTaken = null;
-        _log('the port is free again');
-      }
-      if (gone == null && !reload) return;
+      if (c == null || (_portTaken == null && !reload)) return;
       await _loadAgain?.call();
+      if (_portTaken != null) _log('the port is free again');
+      _portTaken?.cancel();
+      _portTaken = null;
       if (mounted) setState(() => _controller = c);
     } on SocketException catch (e) {
-      if (_portTaken != null) return;
+      // (before there is a page, its start is what checks)
+      if (c == null || _portTaken != null) return;
       _log('another program has the port of the page, which is closed: ${e.message}');
       _portTaken = Timer.periodic(const Duration(seconds: 3), (_) => unawaited(_holdPort()));
       if (!mounted) return;
